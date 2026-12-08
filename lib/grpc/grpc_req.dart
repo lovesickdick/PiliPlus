@@ -5,6 +5,7 @@ import 'package:PiliPlus/grpc/bilibili/rpc.pb.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, compute;
@@ -41,6 +42,30 @@ abstract final class GrpcReq {
     }
   }
 
+  // 打印 gRPC 错误的完整返回内容，供 PC 端与安卓端共用
+  static void _reportError(
+    String url,
+    Response<dynamic> response, {
+    int? code,
+    String? msg,
+  }) {
+    final data = response.data;
+    final String dataText;
+    if (data is Uint8List) {
+      dataText = 'Uint8List(${data.length}): ${utf8.decode(data, allowMalformed: true)}';
+    } else {
+      dataText = data.toString();
+    }
+    final buf = StringBuffer()
+      ..writeln('[GrpcReq] url: $url')
+      ..writeln('statusCode: ${response.statusCode}')
+      ..writeln('headers: ${response.headers}')
+      ..writeln('body: $dataText')
+      ..writeln('parsedCode: $code')
+      ..writeln('parsedMsg: $msg');
+    Utils.reportError(buf.toString(), StackTrace.current);
+  }
+
   static LoadingState<T> _parse<T>((Uint8List, T Function(Uint8List)) args) {
     try {
       final data = decompressProtobuf(args.$1);
@@ -64,6 +89,8 @@ abstract final class GrpcReq {
     );
 
     if (response.data case final Map map) {
+      _reportError(HttpString.appBaseUrl + url, response,
+          msg: map['message']?.toString());
       return Error(map['message']);
     }
 
@@ -74,6 +101,8 @@ abstract final class GrpcReq {
             ? compute(_parse, (data, grpcParser))
             : _parse((data, grpcParser));
       } else {
+        _reportError(HttpString.appBaseUrl + url, response,
+            msg: 'grpc: ${data.runtimeType} is not Uint8List');
         return Error('grpc: ${data.runtimeType} is not Uint8List');
       }
     } else {
@@ -102,8 +131,11 @@ abstract final class GrpcReq {
             msg = utf8.decode(msgBytes, allowMalformed: true);
           }
         }
+        _reportError(HttpString.appBaseUrl + url, response,
+            code: code, msg: msg);
         return Error(msg, code: code);
       } catch (e) {
+        _reportError(HttpString.appBaseUrl + url, response, msg: e.toString());
         return Error(e.toString());
       }
     }
