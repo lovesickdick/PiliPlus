@@ -181,6 +181,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
               )
             : child(),
         ),
+      ),
       ],
     );
   }
