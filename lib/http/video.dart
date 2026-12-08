@@ -442,17 +442,40 @@ abstract final class VideoHttp {
     required int multiply,
     int selectLike = 0,
   }) async {
-    final res = await Request().post(
-      Api.coinVideo,
-      data: {
-        'aid': IdUtils.bv2av(bvid).toString(),
-        // 'bvid': bvid,
-        'multiply': multiply.toString(),
-        'select_like': selectLike.toString(),
-        // 'csrf': Accounts.main.csrf,
-      },
-      options: Options(contentType: Headers.formUrlEncodedContentType),
-    );
+    final aid = IdUtils.bv2av(bvid).toString();
+    final bool useWeb = Accounts.main.accessKey.isNullOrEmpty;
+    late final Response res;
+    if (useWeb) {
+      // Cookie 登录无 access_key：web 接口走 cookie + csrf
+      res = await Request().post(
+        Api.coinVideoWeb,
+        data: {
+          'aid': aid,
+          'bvid': bvid,
+          'multiply': multiply.toString(),
+          'select_like': selectLike.toString(),
+          'csrf': Accounts.main.csrf,
+        },
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {
+            'origin': 'https://www.bilibili.com',
+            'referer': 'https://www.bilibili.com/video/$bvid',
+            'user-agent': BrowserUa.pc,
+          },
+        ),
+      );
+    } else {
+      res = await Request().post(
+        Api.coinVideo,
+        data: {
+          'aid': aid,
+          'multiply': multiply.toString(),
+          'select_like': selectLike.toString(),
+        },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+    }
     if (res.data['code'] == 0) {
       return const Success(null);
     } else {
@@ -522,13 +545,37 @@ abstract final class VideoHttp {
     required String bvid,
     required bool type,
   }) async {
-    final res = await Request().post(
-      Api.likeVideo,
-      data: {'aid': IdUtils.bv2av(bvid).toString(), 'like': type ? '0' : '1'},
-      options: Options(contentType: Headers.formUrlEncodedContentType),
-    );
+    final aid = IdUtils.bv2av(bvid).toString();
+    final bool useWeb = Accounts.main.accessKey.isNullOrEmpty;
+    late final Response res;
+    if (useWeb) {
+      // Cookie 登录无 access_key：web 接口走 cookie + csrf
+      res = await Request().post(
+        Api.likeVideoWeb,
+        data: {
+          'aid': aid,
+          'bvid': bvid,
+          'like': type ? '2' : '1',
+          'csrf': Accounts.main.csrf,
+        },
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          headers: {
+            'origin': 'https://www.bilibili.com',
+            'referer': 'https://www.bilibili.com/video/$bvid',
+            'user-agent': BrowserUa.pc,
+          },
+        ),
+      );
+    } else {
+      res = await Request().post(
+        Api.likeVideo,
+        data: {'aid': aid, 'like': type ? '0' : '1'},
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+    }
     if (res.data['code'] == 0) {
-      return Success(res.data['data']['toast']);
+      return Success(res.data['data']?['toast'] ?? (type ? '取消点赞成功' : '点赞成功'));
     } else {
       return Error(res.data['message']);
     }
@@ -540,7 +587,7 @@ abstract final class VideoHttp {
     required bool type,
   }) async {
     if (Accounts.main.accessKey.isNullOrEmpty) {
-      return const Error('请退出账号后重新登录');
+      return const Error('点踩仅支持 APP 扫码/密码/短信登录的账号，Cookie 登录不支持');
     }
     final res = await Request().post(
       Api.dislikeVideo,
@@ -565,7 +612,7 @@ abstract final class VideoHttp {
     int? feedbackId,
   }) async {
     if (Accounts.get(AccountType.recommend).accessKey.isNullOrEmpty) {
-      return const Error('请退出账号后重新登录');
+      return const Error('不感兴趣反馈仅支持 APP 扫码/密码/短信登录的账号，Cookie 登录不支持');
     }
     assert((reasonId != null) ^ (feedbackId != null));
     final res = await Request().get(
@@ -594,7 +641,7 @@ abstract final class VideoHttp {
     int? feedbackId,
   }) async {
     if (Accounts.get(AccountType.recommend).accessKey.isNullOrEmpty) {
-      return const Error('请退出账号后重新登录');
+      return const Error('不感兴趣反馈仅支持 APP 扫码/密码/短信登录的账号，Cookie 登录不支持');
     }
     final res = await Request().get(
       Api.feedDislikeCancel,
@@ -688,7 +735,7 @@ abstract final class VideoHttp {
       GStorage.reply?.delete(rpid.toString());
       return const Success(null);
     } else {
-      return const Error('请退出账号后重新登录');
+      return Error(res.data['message'] ?? '删除失败');
     }
   }
 

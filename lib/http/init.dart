@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/http/error_log_interceptor.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/retry_interceptor.dart';
 import 'package:PiliPlus/http/user.dart';
@@ -240,6 +241,10 @@ class Request {
         ),
       );
     }
+
+    // 全局异常返回日志：记录所有业务错误码非0与网络异常的完整返回内容
+    // PC 端与安卓端共用；只记录异常，正常响应零开销
+    dio.interceptors.add(ErrorLogInterceptor());
 
     dio
       ..transformer = BackgroundTransformer()

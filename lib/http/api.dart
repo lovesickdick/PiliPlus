@@ -51,6 +51,8 @@ abstract final class Api {
 
   // 改用app端点赞接口
   static const String likeVideo = '${HttpString.appBaseUrl}/x/v2/view/like';
+  // web端点赞接口（Cookie登录无access_key时回退使用，走cookie+csrf）
+  static const String likeVideoWeb = '/x/web-interface/archive/like';
   //判断视频是否被点赞（双端）Get
   // access_key	str	APP登录Token	APP方式必要
   /// aid	num	稿件avid	必要（可选）	avid与bvid任选一个
@@ -80,6 +82,8 @@ abstract final class Api {
 
   // 改用app端投币接口
   static const String coinVideo = '${HttpString.appBaseUrl}/x/v2/view/coin/add';
+  // web端投币接口（Cookie登录无access_key时回退使用，走cookie+csrf）
+  static const String coinVideoWeb = '/x/web-interface/coin/add';
 
   // 判断视频是否被投币（双端）GET
   // access_key	str	APP登录Token	APP方式必要

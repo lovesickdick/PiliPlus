@@ -29,7 +29,17 @@ class WindowController {
 
   Timer? _moveTimer;
   Timer? _resizeTimer;
+  Timer? _bindTimer;
   static const _kDuration = Duration(milliseconds: 200);
+
+  /// getCurrent() 取的是「当前窗口」，窗口未激活时底层句柄为 0，返回 null。
+  /// getAll() 由 native_window_manager_get_all() 返回应用内窗口列表，作为兜底。
+  static nativeapi.Window? findWindow() {
+    final current = WindowManager.instance.getCurrent();
+    if (current != null) return current;
+    final all = WindowManager.instance.getAll();
+    return all.isEmpty ? null : all.first;
+  }
 
   late bool minimizeOnExit = Pref.minimizeOnExit;
   late bool pauseOnMinimize = Pref.pauseOnMinimize;
@@ -37,12 +47,30 @@ class WindowController {
 
   void init() {
     assert(_window == null);
+    _bindWindow();
+  }
 
-    final window = WindowManager.instance.getCurrent();
-    if (window == null) return;
+  void _attach(nativeapi.Window window) {
     _window = window;
     _windowId = window.addListener(_windowListener);
     _isMaximized = window.isMaximized;
+    _bindTimer?.cancel();
+    _bindTimer = null;
+  }
+
+  // getCurrent() 在窗口未激活时返回 null，改用 findWindow() 的 getAll() 兜底
+  void _bindWindow({int attempt = 0}) {
+    if (_window != null) return;
+    final window = findWindow();
+    if (window != null) {
+      _attach(window);
+      return;
+    }
+    if (attempt < 50) {
+      _bindTimer = Timer(const Duration(milliseconds: 100), () {
+        _bindWindow(attempt: attempt + 1);
+      });
+    }
   }
 
   void _windowListener(WindowEvent event) {
@@ -161,19 +189,41 @@ class WindowController {
   }
 
   void show() {
-    _window
-      ?..focus()
-      ..show();
+    // 托盘点击时若启动时未绑定成功，现场用 findWindow() 同步重取
+    if (_window == null) {
+      final window = findWindow();
+      if (window != null) {
+        _attach(window);
+      } else {
+        _bindWindow();
+        return;
+      }
+    }
+    final window = _window;
+    if (window == null) return;
+    window.focus();
+    window.show();
     _playIfNeeded();
   }
 
   void toggleVisibility() {
+    if (_window == null) {
+      final window = findWindow();
+      if (window != null) {
+        _attach(window);
+      } else {
+        _bindWindow();
+        return;
+      }
+    }
     final window = _window;
     if (window == null) return;
     window.isVisible ? _hide() : show();
   }
 
   void dispose() {
+    _bindTimer?.cancel();
+    _bindTimer = null;
     _moveTimer?.cancel();
     _resizeTimer?.cancel();
     _window?.removeListener(_windowId!);

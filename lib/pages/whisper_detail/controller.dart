@@ -7,9 +7,11 @@ import 'package:PiliPlus/grpc/bilibili/im/type.pb.dart' show Msg, MsgType;
 import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/msg.dart';
+import 'package:PiliPlus/http/web_im.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
+import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -18,6 +20,9 @@ import 'package:material_ui/material_ui.dart';
 
 class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
   late final account = Accounts.main;
+
+  // Cookie 登录无 accessKey，gRPC 私信接口返回 -6，改走 web 接口
+  late final bool _useWeb = Accounts.main.accessKey.isNullOrEmpty;
 
   late final int talkerId;
   late final String name;
@@ -113,15 +118,29 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
       SmartDialog.showToast('请先登录');
       return;
     }
-    final res = await ImGrpc.sendMsg(
-      senderUid: account.mid,
-      receiverId: mid!,
-      content: msgType == .EN_MSG_TYPE_DRAW_BACK
-          ? message!
-          : jsonEncode(picMsg ?? {"content": message!}),
-      msgType:
-          msgType ?? (picMsg != null ? .EN_MSG_TYPE_PIC : .EN_MSG_TYPE_TEXT),
-    );
+    final content = msgType == .EN_MSG_TYPE_DRAW_BACK
+        ? message!
+        : jsonEncode(picMsg ?? {"content": message!});
+    final LoadingState res;
+    if (_useWeb) {
+      res = await WebImHttp.sendMsg(
+        senderUid: account.mid,
+        receiverId: mid!,
+        // web msg_type: 1 文字 / 2 图片 / 5 撤回
+        msgType: msgType == .EN_MSG_TYPE_DRAW_BACK
+            ? 5
+            : (picMsg != null ? 2 : 1),
+        content: content,
+      );
+    } else {
+      res = await ImGrpc.sendMsg(
+        senderUid: account.mid,
+        receiverId: mid!,
+        content: content,
+        msgType:
+            msgType ?? (picMsg != null ? .EN_MSG_TYPE_PIC : .EN_MSG_TYPE_TEXT),
+      );
+    }
     SmartDialog.dismiss();
     if (res.isSuccess) {
       if (msgType == .EN_MSG_TYPE_DRAW_BACK) {
@@ -157,12 +176,16 @@ class WhisperDetailController extends CommonListController<RspSessionMsg, Msg> {
   }
 
   @override
-  Future<LoadingState<RspSessionMsg>> customGetData() =>
-      ImGrpc.syncFetchSessionMsgs(
-        talkerId: talkerId,
-        beginSeqno: msgSeqno != null ? Int64.ZERO : null,
-        endSeqno: msgSeqno,
-      );
+  Future<LoadingState<RspSessionMsg>> customGetData() async {
+    if (_useWeb) {
+      return WebImHttp.syncFetchSessionMsgs(talkerId: talkerId);
+    }
+    return ImGrpc.syncFetchSessionMsgs(
+      talkerId: talkerId,
+      beginSeqno: msgSeqno != null ? Int64.ZERO : null,
+      endSeqno: msgSeqno,
+    );
+  }
 
   Future<LoadingState> onReport(Msg item, int reasonType, String reasonDesc) {
     return MsgHttp.imMsgReport(

@@ -2,8 +2,12 @@ import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show Offset, Session, SessionMainReply, SessionPageType, ThreeDotItem;
 import 'package:PiliPlus/grpc/im.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/msg.dart';
+import 'package:PiliPlus/http/web_im.dart';
 import 'package:PiliPlus/models_new/msg/msgfeed_unread.dart';
 import 'package:PiliPlus/pages/common/common_whisper_controller.dart';
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -20,6 +24,9 @@ typedef MsgFeedTopItem = ({
 class WhisperController extends CommonWhisperController<SessionMainReply> {
   @override
   SessionPageType sessionPageType = SessionPageType.SESSION_PAGE_TYPE_HOME;
+
+  // Cookie 登录无 accessKey，gRPC 消息接口返回 -6，改走 web 接口
+  late final bool _useWeb = Accounts.main.accessKey.isNullOrEmpty;
 
   late final List<MsgFeedTopItem> msgFeedTopItems;
   final disableLikeMsg = Pref.disableLikeMsg;
@@ -65,6 +72,23 @@ class WhisperController extends CommonWhisperController<SessionMainReply> {
   }
 
   Future<void> queryMsgFeedUnread() async {
+    if (_useWeb) {
+      final res = await MsgHttp.msgFeedUnread();
+      if (res case Success(:final response)) {
+        final counts = [
+          response.reply,
+          response.at,
+          disableLikeMsg ? 0 : response.like,
+          response.sysMsg,
+        ];
+        if (!listEquals(unreadCounts, counts)) {
+          unreadCounts.value = counts;
+        }
+      } else {
+        res.toast();
+      }
+      return;
+    }
     final res = await ImGrpc.getTotalUnread(unreadType: 2);
     if (res case Success(:final response)) {
       final data = MsgFeedUnread.fromJson(response.msgFeedUnread.unread);
@@ -102,8 +126,14 @@ class WhisperController extends CommonWhisperController<SessionMainReply> {
   }
 
   @override
-  Future<LoadingState<SessionMainReply>> customGetData() =>
-      ImGrpc.sessionMain(offset: offset);
+  Future<LoadingState<SessionMainReply>> customGetData() async {
+    if (_useWeb) {
+      return WebImHttp.sessionMain(
+        endTs: offset?[0]?.normalOffset.toInt(),
+      );
+    }
+    return ImGrpc.sessionMain(offset: offset);
+  }
 
   @override
   Future<void> onRefresh() {

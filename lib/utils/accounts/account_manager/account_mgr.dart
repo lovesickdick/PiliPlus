@@ -59,7 +59,17 @@ class AccountManager extends Interceptor {
 
     if (isApp && options.responseType == ResponseType.bytes) {
       options.headers.addAll(account.grpcHeaders);
-      return handler.next(options);
+      // gRPC 也带上 Cookie：Cookie 登录没有 accessKey，需靠 SESSDATA 鉴权
+      account.cookieJar.loadForRequest(options.uri).then((cookies) {
+        final cookieHeader = getCookies(cookies);
+        if (cookieHeader.isNotEmpty) {
+          options.headers[HttpHeaders.cookieHeader] = cookieHeader;
+        }
+        handler.next(options);
+      }).catchError((Object e, StackTrace s) {
+        handler.next(options);
+      });
+      return;
     }
 
     options.headers

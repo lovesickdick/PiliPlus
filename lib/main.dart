@@ -18,6 +18,7 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/desktop/calc_window_position.dart';
+import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/core_palettes_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -47,7 +48,6 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:screen_brightness_platform_interface/screen_brightness_platform_interface.dart';
-import 'package:window_manager/window_manager.dart';
 
 WebViewEnvironment? webViewEnvironment;
 
@@ -197,8 +197,17 @@ void main() async {
   }
 
   if (PlatformUtils.isDesktop) {
-    final window = WindowManager.instance.getCurrent();
-    if (window != null) {
+    // getCurrent() 在窗口未激活时返回 null，改用 getAll() 兜底并延长重试
+    void setupWindow({int attempt = 0}) {
+      final window = WindowController.findWindow();
+      if (window == null) {
+        if (attempt < 50) {
+          Future.delayed(const Duration(milliseconds: 100), () {
+            setupWindow(attempt: attempt + 1);
+          });
+        }
+        return;
+      }
       final showTitleBar = Pref.showWindowTitleBar;
       // macOS 隐藏标题栏时改用 contentUnderTitleBar，保持窗口可拖动
       final useContentUnderTitleBar = Platform.isMacOS && !showTitleBar;
@@ -223,6 +232,8 @@ void main() async {
           WidgetsBinding.instance.addPostFrameCallback(show);
       }
     }
+
+    setupWindow();
   }
 }
 
