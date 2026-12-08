@@ -229,22 +229,22 @@ abstract final class Pref {
 
   static int get defaultVideoQa => _setting.get(
     SettingBoxKey.defaultVideoQa,
-    defaultValue: VideoQuality.super8k.code,
+    defaultValue: VideoQuality.fluent360.code,
   );
 
   static int get defaultVideoQaCellular => _setting.get(
     SettingBoxKey.defaultVideoQaCellular,
-    defaultValue: VideoQuality.high1080.code,
+    defaultValue: VideoQuality.fluent360.code,
   );
 
   static int get defaultAudioQa => _setting.get(
     SettingBoxKey.defaultAudioQa,
-    defaultValue: AudioQuality.hiRes.code,
+    defaultValue: AudioQuality.k64.code,
   );
 
   static int get defaultAudioQaCellular => _setting.get(
     SettingBoxKey.defaultAudioQaCellular,
-    defaultValue: AudioQuality.k192.code,
+    defaultValue: AudioQuality.k64.code,
   );
 
   static List<VideoDecodeFormatType> get preferCodecs {
@@ -522,7 +522,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.showDmChart, defaultValue: false);
 
   static bool get enableCommAntifraud =>
-      _setting.get(SettingBoxKey.enableCommAntifraud, defaultValue: false);
+      _setting.get(SettingBoxKey.enableCommAntifraud, defaultValue: true);
 
   static bool get biliSendCommAntifraud =>
       Platform.isAndroid &&
@@ -582,12 +582,12 @@ abstract final class Pref {
 
   static int get liveQuality => _setting.get(
     SettingBoxKey.liveQuality,
-    defaultValue: LiveQuality.origin.code,
+    defaultValue: LiveQuality.flunt.code,
   );
 
   static int get liveQualityCellular => _setting.get(
     SettingBoxKey.liveQualityCellular,
-    defaultValue: LiveQuality.superHD.code,
+    defaultValue: LiveQuality.flunt.code,
   );
 
   static FontWeight get appFontWeight {
@@ -711,12 +711,12 @@ abstract final class Pref {
 
   static bool get hideTopBar => _setting.get(
     SettingBoxKey.hideTopBar,
-    defaultValue: PlatformUtils.isMobile,
+    defaultValue: false,
   );
 
   static bool get hideBottomBar => _setting.get(
     SettingBoxKey.hideBottomBar,
-    defaultValue: PlatformUtils.isMobile,
+    defaultValue: false,
   );
 
   static BarHideType get barHideType =>

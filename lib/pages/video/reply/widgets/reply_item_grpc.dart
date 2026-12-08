@@ -43,6 +43,7 @@ import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/reply_utils.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -465,27 +466,35 @@ class ReplyItemGrpc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    return Obx(() {
+      final colorScheme = ColorScheme.of(context);
+      final passed = ReplyUtils.checkResults[replyItem.id.toInt()];
 
-    final child = reason != null
-        ? _buildPlaceholder(context, colorScheme)
-        : _buildCommon(context, colorScheme);
+      final Widget child = reason != null
+          ? _buildPlaceholder(context, colorScheme)
+          : _buildCommon(
+              context,
+              colorScheme,
+              checkPassed: passed == true,
+              checkFailed: passed == false,
+            );
 
-    if (!PlatformUtils.isMobile || Pref.commentWallpaper.isEmpty) {
-      return child;
-    }
-    return DefaultTextStyle(
-      style: DefaultTextStyle.of(context).style.copyWith(
-            shadows: const [
-              Shadow(
-                offset: Offset(0.5, 0.5),
-                blurRadius: 2,
-                color: Color(0x99000000),
-              ),
-            ],
-          ),
-      child: child,
-    );
+      if (!PlatformUtils.isMobile || Pref.commentWallpaper.isEmpty) {
+        return child;
+      }
+      return DefaultTextStyle(
+        style: DefaultTextStyle.of(context).style.copyWith(
+              shadows: const [
+                Shadow(
+                  offset: Offset(0.5, 0.5),
+                  blurRadius: 2,
+                  color: Color(0x99000000),
+                ),
+              ],
+            ),
+        child: child,
+      );
+    });
   }
 
   Widget _buildPlaceholder(BuildContext context, ColorScheme colorScheme) {
@@ -522,7 +531,12 @@ class ReplyItemGrpc extends StatelessWidget {
     );
   }
 
-  Widget _buildCommon(BuildContext context, ColorScheme colorScheme) {
+  Widget _buildCommon(
+    BuildContext context,
+    ColorScheme colorScheme, {
+    bool checkPassed = false,
+    bool checkFailed = false,
+  }) {
     final replyControl = replyItem.replyControl;
     final noPad = replyLevel == 0 || depth >= 0;
     return _replyItemLayout(
@@ -539,7 +553,13 @@ class ReplyItemGrpc extends StatelessWidget {
         voteOption: replyControl.hasVoteOption()
             ? _buildVoteOption(colorScheme, replyControl.voteOption)
             : null,
-        message: _buildMessageWidget(context, colorScheme, replyControl),
+        message: _buildMessageWidget(
+          context,
+          colorScheme,
+          replyControl,
+          checkPassed: checkPassed,
+          checkFailed: checkFailed,
+        ),
         pictures: _buildPictures(),
         actions: replyLevel == 0
             ? null
@@ -688,11 +708,16 @@ class ReplyItemGrpc extends StatelessWidget {
   Widget _buildMessageWidget(
     BuildContext context,
     ColorScheme colorScheme,
-    ReplyControl replyControl,
-  ) {
+    ReplyControl replyControl, {
+    bool checkPassed = false,
+    bool checkFailed = false,
+  }) {
     return TextMore.rich(
       primary: colorScheme.primary,
-      style: const TextStyle(height: 1.75, fontSize: 14),
+      // 反诈检查未通过：评论正文显示为红色
+      style: (const TextStyle(height: 1.75, fontSize: 14)).copyWith(
+        color: checkFailed ? colorScheme.error : null,
+      ),
       maxLines: replyLevel == 1 ? replyLengthLimit : null,
       TextSpan(
         children: [
@@ -718,6 +743,12 @@ class ReplyItemGrpc extends StatelessWidget {
                 : replyItem.content,
             replyControl,
           ),
+          // 反诈检查通过：在评论内容后追加 ✓ 标记
+          if (checkPassed)
+            TextSpan(
+              text: ' ✓',
+              style: TextStyle(color: colorScheme.primary),
+            ),
         ],
       ),
     );

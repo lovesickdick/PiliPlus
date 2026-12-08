@@ -51,11 +51,11 @@ List<SettingsModel> get replySettings => [
     subtitle: '发送评论后检查评论是否可见',
     leading: Icon(CustomIcons.shield_reply),
     setKey: SettingBoxKey.enableCommAntifraud,
-    defaultVal: false,
+    defaultVal: true,
   ),
   if (Platform.isAndroid)
     const SwitchModel(
-      title: '使用「哔哩发评反诈」检查评论',
+      title: '使用xposed发评反诈',
       leading: Icon(
         FontAwesomeIcons.b,
         size: 22,

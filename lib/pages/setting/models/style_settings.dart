@@ -327,7 +327,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '首页列表滑动时，收起顶栏',
     leading: const Icon(Icons.vertical_align_top_outlined),
     setKey: SettingBoxKey.hideTopBar,
-    defaultVal: PlatformUtils.isMobile,
+    defaultVal: false,
     needReboot: true,
   ),
   SwitchModel(
@@ -335,7 +335,7 @@ List<SettingsModel> get styleSettings => [
     subtitle: '首页列表滑动时，收起底栏',
     leading: const Icon(Icons.vertical_align_bottom_outlined),
     setKey: SettingBoxKey.hideBottomBar,
-    defaultVal: PlatformUtils.isMobile,
+    defaultVal: false,
     needReboot: true,
   ),
   NormalModel(
