@@ -1,5 +1,6 @@
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart';
+import 'package:PiliPlus/utils/utils.dart';
 import 'package:get/get.dart';
 
 abstract class CommonListController<R, T> extends CommonController<R, T> {
@@ -50,6 +51,10 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
       }
       page++;
     } else {
+      if (res is Error) {
+        final errMsg = res.errMsg ?? res.code?.toString() ?? 'unknown';
+        Utils.reportError('LoadingState.Error: $errMsg', StackTrace.current);
+      }
       if (isRefresh && !handleError(res is Error ? res.errMsg : null)) {
         loadingState.value = res as Error;
       }
