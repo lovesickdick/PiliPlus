@@ -31,6 +31,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
+import 'package:PiliPlus/utils/ban_word.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
@@ -466,9 +467,25 @@ class ReplyItemGrpc extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
 
-    return reason != null
+    final child = reason != null
         ? _buildPlaceholder(context, colorScheme)
         : _buildCommon(context, colorScheme);
+
+    if (!PlatformUtils.isMobile || Pref.commentWallpaper.isEmpty) {
+      return child;
+    }
+    return DefaultTextStyle(
+      style: DefaultTextStyle.of(context).style.copyWith(
+            shadows: const [
+              Shadow(
+                offset: Offset(0.5, 0.5),
+                blurRadius: 2,
+                color: Color(0x99000000),
+              ),
+            ],
+          ),
+      child: child,
+    );
   }
 
   Widget _buildPlaceholder(BuildContext context, ColorScheme colorScheme) {

@@ -4,6 +4,10 @@ import 'package:PiliPlus/grpc/bilibili/pagination.pb.dart';
 import 'package:PiliPlus/grpc/grpc_req.dart';
 import 'package:PiliPlus/grpc/url.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/reply.dart';
+import 'package:PiliPlus/models_new/reply/reply.dart' show ReplyItemModel;
+import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ban_word.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:fixnum/fixnum.dart';
@@ -12,10 +16,7 @@ abstract final class ReplyGrpc {
   static bool antiGoodsReply = Pref.antiGoodsReply;
   static var blockAtOnlyReply = Pref.blockAtOnlyReply;
   static var blockReplyAtCount = Pref.blockReplyAtCount;
-  static RegExp replyRegExp = RegExp(
-    Pref.banWordForReply,
-    caseSensitive: false,
-  );
+  static RegExp replyRegExp = BanWord.build(Pref.banWordForReply);
   static bool enableFilter = replyRegExp.pattern.isNotEmpty;
 
   // static Future replyInfo({required int rpid}) {
@@ -104,12 +105,98 @@ abstract final class ReplyGrpc {
         (enableFilter && replyRegExp.hasMatch(reply.content.message));
   }
 
+  // gRPC 主链路不返回 reply_control.location，这里用 web 接口按 rpid 回填。
+  // web 补充失败时静默降级，不影响评论列表本身。
+  static void _collectLocations(
+    List<ReplyItemModel>? replies,
+    Map<int, String> locations,
+  ) {
+    if (replies == null) return;
+    for (final item in replies) {
+      final location = item.replyControl?.location;
+      final rpid = item.rpid;
+      if (rpid != null && location != null && location.isNotEmpty) {
+        locations[rpid] = location;
+      }
+      _collectLocations(item.replies, locations);
+    }
+  }
+
+  static void _applyLocations(
+    List<ReplyInfo> replies,
+    Map<int, String> locations,
+  ) {
+    if (locations.isEmpty) return;
+    for (final reply in replies) {
+      final location = locations[reply.id.toInt()];
+      if (location != null) {
+        if (reply.hasReplyControl()) {
+          reply.replyControl.location = location;
+        } else {
+          reply.replyControl = ReplyControl(location: location);
+        }
+      }
+      if (reply.replies.isNotEmpty) {
+        _applyLocations(reply.replies, locations);
+      }
+    }
+  }
+
+  static Future<Map<int, String>> _fetchMainLocations({
+    required int oid,
+    required int type,
+    required int sort,
+    required int page,
+  }) async {
+    try {
+      final res = await ReplyHttp.replyList(
+        isLogin: Accounts.main.isLogin,
+        oid: oid,
+        nextOffset: '',
+        type: type,
+        page: page,
+        sort: sort,
+      );
+      if (res case Success(:final response)) {
+        final locations = <int, String>{};
+        _collectLocations(response.replies, locations);
+        _collectLocations(response.topReplies, locations);
+        return locations;
+      }
+    } catch (_) {}
+    return const {};
+  }
+
+  static Future<Map<int, String>> _fetchDetailLocations({
+    required int oid,
+    required int type,
+    required int root,
+    required int page,
+  }) async {
+    try {
+      final res = await ReplyHttp.replyReplyList(
+        isLogin: Accounts.main.isLogin,
+        oid: oid,
+        root: root,
+        pageNum: page,
+        type: type,
+      );
+      if (res case Success(:final response)) {
+        final locations = <int, String>{};
+        _collectLocations(response.replies, locations);
+        return locations;
+      }
+    } catch (_) {}
+    return const {};
+  }
+
   static Future<LoadingState<MainListReply>> mainList({
     required int type,
     required int oid,
     Int64? rpid,
     required Mode mode,
     required String? offset,
+    int page = 1,
     // Int64? cursorNext,
   }) async {
     final res = await GrpcReq.request(
@@ -148,6 +235,18 @@ abstract final class ReplyGrpc {
         });
       }
 
+      // web 补充 IP 属地，主线程 gRPC 列表本身保持不变
+      final locations = await _fetchMainLocations(
+        oid: oid,
+        type: type,
+        sort: mode == Mode.MAIN_LIST_TIME ? 0 : 1,
+        page: page,
+      );
+      _applyLocations(response.replies, locations);
+      if (response.hasUpTop()) {
+        _applyLocations(response.upTop.replies, locations);
+      }
+
       if (response.replies.isEmpty && !response.hasUpTop()) {
         final offset = response.paginationReply.nextOffset;
         if (offset.isNotEmpty && !response.cursor.isEnd) {
@@ -172,6 +271,7 @@ abstract final class ReplyGrpc {
     required Mode mode,
     required String? offset,
     Map<Int64, ReplyInfo>? removed,
+    int page = 1,
   }) async {
     final res = await GrpcReq.request(
       GrpcUrl.detailList,
@@ -186,16 +286,26 @@ abstract final class ReplyGrpc {
       ),
       DetailListReply.fromBuffer,
     );
-    return res
-      ..dataOrNull?.root.replies.removeWhere(
-        removed == null
-            ? needRemoveGrpc
-            : (i) {
-                final flag = needRemoveGrpc(i);
-                if (flag) removed[i.id] = i;
-                return flag;
-              },
+    res..dataOrNull?.root.replies.removeWhere(
+      removed == null
+          ? needRemoveGrpc
+          : (i) {
+              final flag = needRemoveGrpc(i);
+              if (flag) removed[i.id] = i;
+              return flag;
+            },
+    );
+
+    if (res case Success(:final response)) {
+      final locations = await _fetchDetailLocations(
+        oid: oid,
+        type: type,
+        root: response.root.id.toInt(),
+        page: page,
       );
+      _applyLocations(response.root.replies, locations);
+    }
+    return res;
   }
 
   static Future<LoadingState<FoldListResp>> foldList({

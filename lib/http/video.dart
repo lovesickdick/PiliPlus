@@ -28,6 +28,7 @@ import 'package:PiliPlus/models_new/video/video_play_info/data.dart';
 import 'package:PiliPlus/models_new/video/video_relation/data.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ban_word.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -45,7 +46,7 @@ import 'package:protobuf/protobuf.dart';
 
 /// view层根据 status 判断渲染逻辑
 abstract final class VideoHttp {
-  static RegExp zoneRegExp = RegExp(Pref.banWordForZone, caseSensitive: false);
+  static RegExp zoneRegExp = BanWord.build(Pref.banWordForZone);
   static bool enableFilter = zoneRegExp.pattern.isNotEmpty;
 
   // 首页推荐视频
@@ -203,7 +204,10 @@ abstract final class VideoHttp {
 
   static bool _filterHotAndRank(dynamic i) {
     if (GlobalData().blackMids.contains(i['owner']['mid'])) return false;
-    if (RecommendFilter.filterTitle(i['title'])) return false;
+    if (RecommendFilter.filterTitle(i['title']) ||
+        RecommendFilter.filterTitle(i['owner']['name'] ?? '')) {
+      return false;
+    }
     if (RecommendFilter.filterLikeRatio(i['stat']['like'], i['stat']['view'])) {
       return false;
     }
@@ -555,7 +559,7 @@ abstract final class VideoHttp {
         data: {
           'aid': aid,
           'bvid': bvid,
-          'like': type ? '2' : '1',
+          'like': type ? '1' : '2',
           'csrf': Accounts.main.csrf,
         },
         options: Options(
@@ -575,7 +579,7 @@ abstract final class VideoHttp {
       );
     }
     if (res.data['code'] == 0) {
-      return Success(res.data['data']?['toast'] ?? (type ? '取消点赞成功' : '点赞成功'));
+      return Success(res.data['data']?['toast'] ?? (type ? '点赞成功' : '取消点赞成功'));
     } else {
       return Error(res.data['message']);
     }

@@ -167,6 +167,7 @@ class VideoReplyReplyController extends ReplyController
           mode: mode,
           offset: nextOffset,
           removed: removedReply,
+          page: page,
         );
 
   @override

@@ -46,11 +46,66 @@ import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
 import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 List<SettingsModel> get styleSettings => [
+  if (PlatformUtils.isMobile)
+    NormalModel(
+      title: '评论区壁纸',
+      getSubtitle: () {
+        final value = Pref.commentWallpaper;
+        return value.isEmpty ? '点击选择图片（仅评论区生效）' : path.basename(value);
+      },
+      leading: const Icon(Icons.wallpaper_outlined),
+      onTap: (context, setState) async {
+        final hasWallpaper = Pref.commentWallpaper.isNotEmpty;
+        final action = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('评论区壁纸'),
+            actions: [
+              if (hasWallpaper)
+                TextButton(
+                  onPressed: () => Get.back(result: false),
+                  child: const Text('清除壁纸'),
+                ),
+              TextButton(
+                onPressed: () => Get.back(result: true),
+                child: const Text('从相册选择'),
+              ),
+            ],
+          ),
+        );
+        if (action == null) return;
+        if (!action) {
+          await GStorage.setting.delete(SettingBoxKey.commentWallpaper);
+          setState();
+          SmartDialog.showToast('已清除壁纸');
+          return;
+        }
+        try {
+          final picked = await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            imageQuality: 100,
+            requestFullMetadata: false,
+          );
+          if (picked == null) return;
+          final dir = await getApplicationDocumentsDirectory();
+          final target =
+              '${dir.path}${Platform.pathSeparator}comment_wallpaper.jpg';
+          await File(picked.path).copy(target);
+          await GStorage.setting.put(SettingBoxKey.commentWallpaper, target);
+          setState();
+          SmartDialog.showToast('已设置评论区壁纸');
+        } catch (e) {
+          SmartDialog.showToast('设置失败：$e');
+        }
+      },
+    ),
   if (PlatformUtils.isDesktop) ...[
     const SwitchModel(
       title: '显示窗口标题栏',

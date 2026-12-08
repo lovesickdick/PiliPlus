@@ -283,6 +283,9 @@ abstract final class Pref {
     return CDNService.backupUrl;
   }
 
+  static String get commentWallpaper =>
+      _setting.get(SettingBoxKey.commentWallpaper, defaultValue: '');
+
   static String get banWordForRecommend =>
       _setting.get(SettingBoxKey.banWordForRecommend, defaultValue: '');
 

@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/reply_wallpaper.dart';
 import 'package:PiliPlus/common/widgets/simple_colored_box.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_pinned_header.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -143,9 +144,12 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
-    return SimpleColoredBox(
-      color: theme.canvasColor,
-      child: MiniScaffold(
+    return Stack(
+      children: [
+        const ReplyWallpaper(),
+        SimpleColoredBox(
+          color: theme.canvasColor.withValues(alpha: 0),
+          child: MiniScaffold(
         body: widget.isVideoDetail
             ? Column(
                 children: [
@@ -176,7 +180,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 ],
               )
             : child(),
-      ),
+        ),
+      ],
     );
   }
 
@@ -243,7 +248,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
 
   Widget _sortWidget(ColorScheme colorScheme) {
     return SliverPinnedHeader(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: colorScheme.surface.withValues(alpha: 0),
       child: Padding(
         padding: const .fromLTRB(12, 2.5, 6, 2.5),
         child: Row(

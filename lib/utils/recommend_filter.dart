@@ -1,4 +1,5 @@
 import 'package:PiliPlus/models/model_video.dart';
+import 'package:PiliPlus/utils/ban_word.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 
 abstract final class RecommendFilter {
@@ -7,10 +8,7 @@ abstract final class RecommendFilter {
   static int minLikeRatioForRecommend = Pref.minLikeRatioForRecommend;
   static bool exemptFilterForFollowed = Pref.exemptFilterForFollowed;
   static bool applyFilterToRelatedVideos = Pref.applyFilterToRelatedVideos;
-  static RegExp rcmdRegExp = RegExp(
-    Pref.banWordForRecommend,
-    caseSensitive: false,
-  );
+  static RegExp rcmdRegExp = BanWord.build(Pref.banWordForRecommend);
   static bool enableFilter = rcmdRegExp.pattern.isNotEmpty;
 
   // (web/app)rcmd
@@ -47,6 +45,7 @@ abstract final class RecommendFilter {
   static bool filterAll(BaseVideoItemModel videoItem) {
     return filterDuration(videoItem.duration) ||
         filterLikeRatio(videoItem.stat.like, videoItem.stat.view) ||
-        filterTitle(videoItem.title);
+        filterTitle(videoItem.title) ||
+        filterTitle(videoItem.owner.name ?? '');
   }
 }

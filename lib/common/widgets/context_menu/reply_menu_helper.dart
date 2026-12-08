@@ -33,18 +33,18 @@ void showReplyCopyDialog(
               buttonItems.add(
                 ContextMenuButtonItem(
                   onPressed: () {
-                    String text = RegExp.escape(state.selectedText!);
-                    if (ReplyGrpc.enableFilter) text = '|$text';
+                    final text = state.selectedText!.trim();
+                    if (text.isEmpty) return;
 
                     showConfirmDialog(
                       context: context,
                       title: const Text('是否确认评论过滤的变更：'),
                       content: Text.rich(
                         TextSpan(
-                          text: ReplyGrpc.replyRegExp.pattern,
+                          text: Pref.banWordForReply,
                           children: [
                             TextSpan(
-                              text: text,
+                              text: ' $text',
                               style: const TextStyle(
                                 color: Colors.green,
                                 fontWeight: .bold,
@@ -54,15 +54,12 @@ void showReplyCopyDialog(
                         ),
                       ),
                       onConfirm: () {
-                        final filter = ReplyGrpc.replyRegExp.pattern + text;
-                        ReplyGrpc.replyRegExp = RegExp(
-                          filter,
-                          caseSensitive: true,
-                        );
+                        final raw = BanWord.append(Pref.banWordForReply, text);
+                        ReplyGrpc.replyRegExp = BanWord.build(raw);
                         ReplyGrpc.enableFilter = true;
                         GStorage.setting.put(
                           SettingBoxKey.banWordForReply,
-                          filter,
+                          raw,
                         );
                         SmartDialog.showToast('已保存');
                       },

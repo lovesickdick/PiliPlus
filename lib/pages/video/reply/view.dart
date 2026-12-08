@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
+import 'package:PiliPlus/common/widgets/reply_wallpaper.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver/sliver_floating_header.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -74,13 +75,16 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
         onRefresh: controller.onRefresh,
         isClampingScrollPhysics: widget.isNested,
         child: ScaffoldLayout(
-          body: CustomScrollView(
-            controller: widget.isNested ? null : controller.scrollController,
+          body: Stack(
+            children: [
+              const ReplyWallpaper(),
+              CustomScrollView(
+                controller: widget.isNested ? null : controller.scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: [
               SliverFloatingHeaderWidget(
-                backgroundColor: colorScheme.surface,
+                backgroundColor: colorScheme.surface.withValues(alpha: 0),
                 child: Padding(
                   padding: const .fromLTRB(12, 2.5, 6, 2.5),
                   child: Obx(() {
@@ -113,10 +117,12 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                   }),
                 ),
               ),
-              Obx(() => _buildBody(controller.loadingState.value)),
-            ],
-          ),
-          fab: SlideTransition(
+                Obx(() => _buildBody(controller.loadingState.value)),
+              ],
+            ),
+          ],
+        ),
+        fab: SlideTransition(
             position: fabAnimation,
             child: Padding(
               padding: .only(
