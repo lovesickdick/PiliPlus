@@ -81,7 +81,7 @@ class PendantAvatar extends StatelessWidget {
     );
     // 命中头像框的用户，头像本体转黑白（saturation=0 去色、保留明暗层次）
     // 只包图像本身，不包外层的 GestureDetector，避免影响点击
-    if (avatarFrame) {
+    if (avatarFrame && AvatarFrameUtils.grayscale) {
       avatar = ColorFiltered(
         colorFilter: const ColorFilter.mode(Colors.grey, BlendMode.saturation),
         child: avatar,

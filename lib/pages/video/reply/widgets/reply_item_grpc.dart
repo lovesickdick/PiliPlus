@@ -665,7 +665,6 @@ class ReplyItemGrpc extends StatelessWidget {
         padding: const .symmetric(horizontal: 4, vertical: 1),
         decoration: BoxDecoration(
           color: Colors.black,
-          borderRadius: Style.mdRadius,
           border: Border.all(color: Colors.white, width: AvatarFrameUtils.borderWidth),
         ),
         child: nameWidget,

@@ -20,6 +20,7 @@ abstract final class AvatarFrameUtils {
   static double scale = Pref.avatarFrameScale;
   static double borderWidth = Pref.avatarFrameBorderWidth;
   static String medalText = Pref.avatarFrameMedalText;
+  static bool grayscale = Pref.enableAvatarGrayscale;
 
   static RegExp? _namesRegExp;
   static ImageProvider? _frameProvider;
@@ -33,6 +34,7 @@ abstract final class AvatarFrameUtils {
     scale = Pref.avatarFrameScale;
     borderWidth = Pref.avatarFrameBorderWidth;
     medalText = Pref.avatarFrameMedalText;
+    grayscale = Pref.enableAvatarGrayscale;
     _namesRegExp = null;
     _frameProvider = null;
     _frameProviderKey = null;

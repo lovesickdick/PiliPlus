@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
+import 'package:PiliPlus/pages/common/reply/auto_reply_controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
@@ -109,6 +110,14 @@ List<SettingsModel> get replySettings => [
     defaultVal: false,
     onChanged: (value) => AvatarFrameUtils.init(),
   ),
+  SwitchModel(
+    title: '头像灰度',
+    subtitle: '头像框用户的头像转为黑白',
+    leading: const Icon(Icons.invert_colors),
+    setKey: SettingBoxKey.enableAvatarGrayscale,
+    defaultVal: true,
+    onChanged: (value) => AvatarFrameUtils.init(),
+  ),
   NormalModel(
     title: '头像框设置',
     subtitle: '指定用户名 / 缩放 / 自定义图片',
@@ -155,7 +164,310 @@ List<SettingsModel> get replySettings => [
         .put(SettingBoxKey.reply2SortType, value.index)
         .whenComplete(setState),
   ),
+  const SwitchModel(
+    title: '刷置顶自动',
+    subtitle: '评论区定时抢前排，需在评论区点按钮启动',
+    leading: Icon(Icons.push_pin_outlined),
+    setKey: SettingBoxKey.autoTopEnabled,
+    defaultVal: false,
+  ),
+  SwitchModel(
+    title: '竞评显示',
+    subtitle: '评论区下方左侧显示运行状态栏与开启/暂停按钮',
+    leading: const Icon(Icons.monitor_outlined),
+    setKey: SettingBoxKey.autoTopShowBar,
+    defaultVal: false,
+    onChanged: (value) => AutoReplyController.showStatusBar.value = value,
+  ),
+  NormalModel(
+    title: '刷置顶设置',
+    subtitle: '对手昵称 / 探针数 / 删旧 / 图片 / 文本',
+    getSubtitle: _autoTopSubtitle,
+    leading: const Icon(Icons.settings_outlined),
+    onTap: _showAutoTopDialog,
+  ),
 ];
+
+String _autoTopSubtitle() {
+  final rival = Pref.autoTopRivalName;
+  final rivalPart = rival.isEmpty ? '未设对手' : '对手:$rival';
+  final pool = Pref.autoTopTexts.split(RegExp(r'[\r\n]+')).where((e) => e.trim().isNotEmpty).length;
+  final textCount = pool > 0 ? pool : (Pref.autoTopCommentText.trim().isEmpty ? 0 : 1);
+  final emojiPart = Pref.autoTopAddEmoji
+      ? '表情${Pref.autoTopEmojiMin}~${Pref.autoTopEmojiMax}'
+      : '无表情';
+  final loopPart = Pref.autoTopLoopCount == 0 ? '无限轮' : '${Pref.autoTopLoopCount}轮';
+  return '$rivalPart · $textCount文本 · $emojiPart · $loopPart · 间隔${Pref.autoTopIntervalSec}s';
+}
+
+void _showAutoTopDialog(BuildContext context, VoidCallback setState) {
+  // ---- 文本与触发 ----
+  String rival = Pref.autoTopRivalName;
+  String texts = Pref.autoTopTexts.isEmpty
+      ? Pref.autoTopCommentText
+      : Pref.autoTopTexts;
+  String probeStr = Pref.autoTopProbeCount.toString();
+  String intervalStr = Pref.autoTopIntervalSec.toString();
+  String loopStr = Pref.autoTopLoopCount.toString();
+  String rivalTopNStr = Pref.autoTopRivalTopN.toString();
+  String subMinLenStr = Pref.autoTopSubMinLen.toString();
+
+  // ---- 表情 ----
+  bool addEmoji = Pref.autoTopAddEmoji;
+  String emojis = Pref.autoTopEmojis;
+  String emojiMinStr = Pref.autoTopEmojiMin.toString();
+  String emojiMaxStr = Pref.autoTopEmojiMax.toString();
+
+  // ---- 发评与删旧 ----
+  bool deleteOld = Pref.autoTopDeleteOld;
+  String delIntervalStr = Pref.autoTopDeleteIntervalMs.toString();
+  bool byLatest = Pref.autoTopByLatest;
+  bool bySubReply = Pref.autoTopBySubReply;
+  bool attachImage = Pref.autoTopAttachImage;
+  String imagePath = Pref.autoTopImagePath;
+
+  final rivalController = TextEditingController(text: rival);
+  final textsController = TextEditingController(text: texts);
+  final probeController = TextEditingController(text: probeStr);
+  final intervalController = TextEditingController(text: intervalStr);
+  final loopController = TextEditingController(text: loopStr);
+  final rivalTopNController = TextEditingController(text: rivalTopNStr);
+  final subMinLenController = TextEditingController(text: subMinLenStr);
+  final emojisController = TextEditingController(text: emojis);
+  final emojiMinController = TextEditingController(text: emojiMinStr);
+  final emojiMaxController = TextEditingController(text: emojiMaxStr);
+  final delIntervalController = TextEditingController(text: delIntervalStr);
+
+  Widget numField(
+    String label,
+    String suffix,
+    TextEditingController c,
+    ValueChanged<String> onChanged,
+  ) => Padding(
+    padding: const .only(top: 12),
+    child: TextField(
+      controller: c,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(labelText: label, suffixText: suffix, border: const OutlineInputBorder()),
+      onChanged: onChanged,
+    ),
+  );
+
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('刷置顶设置'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: rivalController,
+              decoration: const InputDecoration(
+                labelText: '竞争对手昵称包含（子串匹配，留空不生效）',
+                hintText: '如：想养一只小黑猫',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => rival = value,
+            ),
+            Padding(
+              padding: const .only(top: 12),
+              child: TextField(
+                controller: textsController,
+                maxLines: 6,
+                minLines: 3,
+                decoration: const InputDecoration(
+                  labelText: '发评文本池（每行一条，每次随机抽一条）',
+                  hintText: '第一行文本\n第二行文本\n第三行文本',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) => texts = value,
+              ),
+            ),
+            numField('探针：读前 N 个昵称看是否有自己（默认 3）', '条', probeController, (v) => probeStr = v),
+            numField('循环间隔（秒，最小 5，默认 300）', '秒', intervalController, (v) => intervalStr = v),
+            numField('总轮数上限（0=无限，默认 600）', '轮', loopController, (v) => loopStr = v),
+            const SizedBox(height: 16),
+            const Text('触发条件', style: TextStyle(fontWeight: FontWeight.w500)),
+            StatefulBuilder(
+              builder: (context, dialogSetState) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(child: Text('req2 对手优先触发')),
+                      Switch(value: byLatest, onChanged: (v) => dialogSetState(() => byLatest = v)),
+                    ],
+                  ),
+                  if (byLatest)
+                    numField('req2 扫描"最新"前 N 个昵称（默认 10）', '条', rivalTopNController, (v) => rivalTopNStr = v),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('req1 新子回复触发')),
+                      Switch(value: bySubReply, onChanged: (v) => dialogSetState(() => bySubReply = v)),
+                    ],
+                  ),
+                  if (bySubReply)
+                    numField('子回复去@前缀后长度阈值（默认 3）', '字', subMinLenController, (v) => subMinLenStr = v),
+                  const SizedBox(height: 16),
+                  const Text('随机表情', style: TextStyle(fontWeight: FontWeight.w500)),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('文本尾部追加随机表情防重复')),
+                      Switch(value: addEmoji, onChanged: (v) => dialogSetState(() => addEmoji = v)),
+                    ],
+                  ),
+                  if (addEmoji) ...[
+                    Padding(
+                      padding: const .only(top: 12),
+                      child: TextField(
+                        controller: emojisController,
+                        decoration: const InputDecoration(
+                          labelText: '表情候选（空格分隔）',
+                          hintText: '[吃瓜] [嗑瓜子] [点赞]',
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (value) => emojis = value,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(child: numField('最少', '个', emojiMinController, (v) => emojiMinStr = v)),
+                        const SizedBox(width: 12),
+                        Expanded(child: numField('最多', '个', emojiMaxController, (v) => emojiMaxStr = v)),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  const Text('发布与清理', style: TextStyle(fontWeight: FontWeight.w500)),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('触发后删除自己的旧评论')),
+                      Switch(value: deleteOld, onChanged: (v) => dialogSetState(() => deleteOld = v)),
+                    ],
+                  ),
+                  if (deleteOld)
+                    numField('删旧间隔（毫秒，默认 1500，防-509）', 'ms', delIntervalController, (v) => delIntervalStr = v),
+                  Row(
+                    children: [
+                      const Expanded(child: Text('发评附加图片')),
+                      Switch(value: attachImage, onChanged: (v) => dialogSetState(() => attachImage = v)),
+                    ],
+                  ),
+                  if (attachImage) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            imagePath.isEmpty ? '未选择图片（将纯文本发布）' : path.basename(imagePath),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final result = await FilePicker.pickFile(
+                              type: .custom,
+                              allowedExtensions: const ['png', 'jpg', 'jpeg'],
+                            );
+                            if (result == null) return;
+                            try {
+                              final dir = await getApplicationDocumentsDirectory();
+                              final target = '${dir.path}${Platform.pathSeparator}auto_top_image.png';
+                              await File(result.xFile.path).copy(target);
+                              dialogSetState(() => imagePath = target);
+                            } catch (e) {
+                              SmartDialog.showToast('选择失败：$e');
+                            }
+                          },
+                          child: const Text('选择图片'),
+                        ),
+                        if (imagePath.isNotEmpty)
+                          TextButton(
+                            onPressed: () => dialogSetState(() => imagePath = ''),
+                            child: const Text('清除'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text('取消', style: TextStyle(color: ColorScheme.of(context).outline)),
+        ),
+        TextButton(
+          onPressed: () {
+            int parse(String s, int fallback, int min) {
+              final v = int.tryParse(s) ?? fallback;
+              return v < min ? min : v;
+            }
+
+            final probe = parse(probeStr, 3, 1);
+            final interval = parse(intervalStr, 300, 5);
+            final loop = int.tryParse(loopStr) ?? 600;
+            final rivalTopN = parse(rivalTopNStr, 10, 1);
+            final subMinLen = int.tryParse(subMinLenStr) ?? 3;
+            var emojiMin = int.tryParse(emojiMinStr) ?? 1;
+            var emojiMax = int.tryParse(emojiMaxStr) ?? 3;
+            if (emojiMin < 0) emojiMin = 0;
+            if (emojiMin > 20) emojiMin = 20;
+            if (emojiMax < emojiMin) emojiMax = emojiMin;
+            if (emojiMax > 20) emojiMax = 20;
+            final delInterval = parse(delIntervalStr, 1500, 300);
+
+            // 文本池优先：多行写入 autoTopTexts；同时写兼容单文本（第一行）
+            final textLines = texts
+                .split(RegExp(r'[\r\n]+'))
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
+            if (textLines.isEmpty) {
+              GStorage.setting.delete(SettingBoxKey.autoTopTexts);
+              GStorage.setting.delete(SettingBoxKey.autoTopCommentText);
+            } else {
+              GStorage.setting.put(SettingBoxKey.autoTopTexts, textLines.join('\n'));
+              GStorage.setting.put(SettingBoxKey.autoTopCommentText, textLines.first);
+            }
+
+            GStorage.setting.put(SettingBoxKey.autoTopRivalName, rival.trim());
+            GStorage.setting.put(SettingBoxKey.autoTopProbeCount, probe);
+            GStorage.setting.put(SettingBoxKey.autoTopIntervalSec, interval);
+            GStorage.setting.put(SettingBoxKey.autoTopLoopCount, loop < 0 ? 0 : loop);
+            GStorage.setting.put(SettingBoxKey.autoTopRivalTopN, rivalTopN);
+            GStorage.setting.put(SettingBoxKey.autoTopSubMinLen, subMinLen < 0 ? 0 : subMinLen);
+            GStorage.setting.put(SettingBoxKey.autoTopByLatest, byLatest);
+            GStorage.setting.put(SettingBoxKey.autoTopBySubReply, bySubReply);
+            GStorage.setting.put(SettingBoxKey.autoTopAddEmoji, addEmoji);
+            GStorage.setting.put(SettingBoxKey.autoTopEmojis, emojis.trim().isEmpty ? '[吃瓜] [点赞]' : emojis.trim());
+            GStorage.setting.put(SettingBoxKey.autoTopEmojiMin, emojiMin);
+            GStorage.setting.put(SettingBoxKey.autoTopEmojiMax, emojiMax);
+            GStorage.setting.put(SettingBoxKey.autoTopDeleteOld, deleteOld);
+            GStorage.setting.put(SettingBoxKey.autoTopDeleteIntervalMs, delInterval);
+            GStorage.setting.put(SettingBoxKey.autoTopAttachImage, attachImage);
+            if (imagePath.isEmpty) {
+              GStorage.setting.delete(SettingBoxKey.autoTopImagePath);
+            } else {
+              GStorage.setting.put(SettingBoxKey.autoTopImagePath, imagePath);
+            }
+            Get.back();
+            setState();
+            SmartDialog.showToast('已保存');
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+}
 
 String _avatarFrameSubtitle() {
   final names = Pref.avatarFrameNames;

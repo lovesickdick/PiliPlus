@@ -323,6 +323,112 @@ abstract final class Pref {
   static String get avatarFrameMedalText =>
       _setting.get(SettingBoxKey.avatarFrameMedalText, defaultValue: '纪念账户');
 
+  /// 头像框用户头像是否灰度，默认开启
+  static bool get enableAvatarGrayscale =>
+      _setting.get(SettingBoxKey.enableAvatarGrayscale, defaultValue: true);
+
+  // ===== 刷置顶自动 =====
+  /// 刷置顶自动总开关
+  static bool get autoTopEnabled =>
+      _setting.get(SettingBoxKey.autoTopEnabled, defaultValue: false);
+
+  /// 竞争对手昵称包含（子串匹配）
+  static String get autoTopRivalName =>
+      _setting.get(SettingBoxKey.autoTopRivalName, defaultValue: '');
+
+  /// 可行性探针：读前 N 个昵称，默认 3
+  static int get autoTopProbeCount {
+    final value = _setting.get(SettingBoxKey.autoTopProbeCount, defaultValue: 3);
+    return value is num ? value.toInt() : 3;
+  }
+
+  /// 触发后是否删除旧评论，默认开
+  static bool get autoTopDeleteOld =>
+      _setting.get(SettingBoxKey.autoTopDeleteOld, defaultValue: true);
+
+  /// 发评是否附加图片，默认关
+  static bool get autoTopAttachImage =>
+      _setting.get(SettingBoxKey.autoTopAttachImage, defaultValue: false);
+
+  /// 附加图片路径
+  static String get autoTopImagePath =>
+      _setting.get(SettingBoxKey.autoTopImagePath, defaultValue: '');
+
+  /// 循环间隔秒，默认 300
+  static int get autoTopIntervalSec {
+    final value = _setting.get(SettingBoxKey.autoTopIntervalSec, defaultValue: 300);
+    return value is num ? value.toInt() : 300;
+  }
+
+  /// 发评文本模板（旧版单条，兼容保留；优先用 autoTopTexts）
+  static String get autoTopCommentText =>
+      _setting.get(SettingBoxKey.autoTopCommentText, defaultValue: '');
+
+  /// 发评文本池（换行分隔，每次随机抽一条），为空则回退到 autoTopCommentText
+  static String get autoTopTexts =>
+      _setting.get(SettingBoxKey.autoTopTexts, defaultValue: '');
+
+  /// 是否在文本尾部随机追加表情，规避"重复评论 12051"
+  static bool get autoTopAddEmoji =>
+      _setting.get(SettingBoxKey.autoTopAddEmoji, defaultValue: true);
+
+  /// 随机表情候选（空格分隔）
+  static String get autoTopEmojis => _setting.get(
+    SettingBoxKey.autoTopEmojis,
+    defaultValue: '[吃瓜] [嗑瓜子] [打call] [点赞] [大笑] [偷笑]',
+  );
+
+  /// 随机表情个数下限，默认 1
+  static int get autoTopEmojiMin {
+    final value = _setting.get(SettingBoxKey.autoTopEmojiMin, defaultValue: 1);
+    return value is num ? value.toInt() : 1;
+  }
+
+  /// 随机表情个数上限，默认 3
+  static int get autoTopEmojiMax {
+    final value = _setting.get(SettingBoxKey.autoTopEmojiMax, defaultValue: 3);
+    return value is num ? value.toInt() : 3;
+  }
+
+  /// 总轮数上限，默认 600；0 表示无限
+  static int get autoTopLoopCount {
+    final value = _setting.get(SettingBoxKey.autoTopLoopCount, defaultValue: 600);
+    return value is num ? value.toInt() : 600;
+  }
+
+  /// 删旧评论之间的间隔毫秒，默认 1500
+  static int get autoTopDeleteIntervalMs {
+    final value = _setting.get(
+      SettingBoxKey.autoTopDeleteIntervalMs,
+      defaultValue: 1500,
+    );
+    return value is num ? value.toInt() : 1500;
+  }
+
+  /// req2 扫描"最新"前 N 个昵称，默认 10
+  static int get autoTopRivalTopN {
+    final value = _setting.get(SettingBoxKey.autoTopRivalTopN, defaultValue: 10);
+    return value is num ? value.toInt() : 10;
+  }
+
+  /// 是否开启 req2（对手优先）触发
+  static bool get autoTopByLatest =>
+      _setting.get(SettingBoxKey.autoTopByLatest, defaultValue: true);
+
+  /// 是否开启 req1（新子回复）触发
+  static bool get autoTopBySubReply =>
+      _setting.get(SettingBoxKey.autoTopBySubReply, defaultValue: true);
+
+  /// 子回复（去 @前缀后）文本长度阈值，默认 3
+  static int get autoTopSubMinLen {
+    final value = _setting.get(SettingBoxKey.autoTopSubMinLen, defaultValue: 3);
+    return value is num ? value.toInt() : 3;
+  }
+
+  /// 是否在评论区下方显示竞评状态栏，默认关
+  static bool get autoTopShowBar =>
+      _setting.get(SettingBoxKey.autoTopShowBar, defaultValue: false);
+
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
 

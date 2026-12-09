@@ -10,6 +10,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, MainListReply;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/fab_mixin.dart';
+import 'package:PiliPlus/pages/common/reply/auto_reply_controller.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
@@ -46,6 +47,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   @override
   late VideoReplyController controller;
 
+  /// 刷置顶自动控制器（本页注册，离开销毁）
+  late AutoReplyController autoReplyCtr;
+  String get autoReplyTag => 'autoReply_$heroTag';
+
   String get heroTag => widget.heroTag;
 
   @override
@@ -58,6 +63,22 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
     if (controller.loadingState.value is Loading) {
       controller.queryData();
     }
+    if (!Get.isRegistered<AutoReplyController>(tag: autoReplyTag)) {
+      Get.put(
+        AutoReplyController(
+          oid: controller.oid,
+          replyType: controller.replyType,
+        ),
+        tag: autoReplyTag,
+      );
+    }
+    autoReplyCtr = Get.find<AutoReplyController>(tag: autoReplyTag);
+  }
+
+  @override
+  void dispose() {
+    Get.delete<AutoReplyController>(tag: autoReplyTag);
+    super.dispose();
   }
 
   @override
@@ -96,30 +117,65 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                           sortType.desc,
                           style: const TextStyle(fontSize: 13),
                         ),
-                        TextButton.icon(
-                          style: Style.buttonStyle,
-                          onPressed: controller.queryBySort,
-                          icon: Icon(
-                            Icons.sort,
-                            size: 16,
-                            color: colorScheme.secondary,
-                          ),
-                          label: Text(
-                            sortType.descShort,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: colorScheme.secondary,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Obx(() => autoReplyCtr.running.value
+                                ? IconButton(
+                                    tooltip: '刷置顶运行中：${autoReplyCtr.status.value}',
+                                    onPressed: autoReplyCtr.toggle,
+                                    icon: const Icon(
+                                      Icons.stop_circle_outlined,
+                                      size: 18,
+                                    ),
+                                    color: colorScheme.secondary,
+                                  )
+                                : IconButton(
+                                    tooltip: '刷置顶自动（点击启动）',
+                                    onPressed: autoReplyCtr.toggle,
+                                    icon: const Icon(
+                                      Icons.push_pin_outlined,
+                                      size: 18,
+                                    ),
+                                    color: colorScheme.secondary,
+                                  )),
+                            TextButton.icon(
+                              style: Style.buttonStyle,
+                              onPressed: controller.queryBySort,
+                              icon: Icon(
+                                Icons.sort,
+                                size: 16,
+                                color: colorScheme.secondary,
+                              ),
+                              label: Text(
+                                sortType.descShort,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: colorScheme.secondary,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     );
                   }),
                 ),
               ),
-                Obx(() => _buildBody(controller.loadingState.value)),
+              Obx(() => _buildBody(controller.loadingState.value)),
               ],
             ),
+            Obx(() {
+              if (!AutoReplyController.showStatusBar.value) {
+                return const SizedBox.shrink();
+              }
+              final running = autoReplyCtr.running.value;
+              return Positioned(
+                left: 12,
+                bottom: 12,
+                child: _buildAutoStatusBar(running, colorScheme),
+              );
+            }),
           ],
         ),
         fab: SlideTransition(
@@ -145,6 +201,54 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// 竞评状态栏（评论区下方左侧浮层）
+  Widget _buildAutoStatusBar(bool running, ColorScheme colorScheme) {
+    return Material(
+      color: colorScheme.surface.withValues(alpha: 0.92),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 300),
+        padding: const .symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          border: Border.all(color: colorScheme.outlineVariant),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              running ? Icons.play_circle_filled : Icons.pause_circle_outlined,
+              size: 18,
+              color: running ? colorScheme.primary : colorScheme.outline,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Obx(() => Text(
+                '竞评 ${autoReplyCtr.round.value}轮 · ${autoReplyCtr.status.value}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: colorScheme.onSurface),
+              )),
+            ),
+            const SizedBox(width: 4),
+            SizedBox(
+              height: 30,
+              child: FilledButton(
+                onPressed: autoReplyCtr.toggle,
+                style: FilledButton.styleFrom(
+                  padding: const .symmetric(horizontal: 10),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(running ? '暂停' : '开启'),
+              ),
+            ),
+          ],
         ),
       ),
     );
