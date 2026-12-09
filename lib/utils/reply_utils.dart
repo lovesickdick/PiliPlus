@@ -1,25 +1,22 @@
 import 'dart:io' show Platform;
 
-import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
-import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
-import 'package:PiliPlus/utils/extension/theme_ext.dart';
-import 'package:PiliPlus/utils/id_utils.dart';
-import 'package:PiliPlus/utils/theme_utils.dart';
-import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
 
 abstract final class ReplyUtils {
+  /// 评论检查结果：key 为 rpid，true 表示通过，false 表示未通过，未检查的 key 不存在。
+  /// 由评论项自身监听并渲染：通过追加 ✓，未通过整条评论红底。
+  static final RxMap<int, bool> checkResults = <int, bool>{}.obs;
+
   static void onCheckReply({
     required ReplyInfo replyInfo,
     required bool biliSendCommAntifraud,
@@ -97,77 +94,9 @@ abstract final class ReplyUtils {
     if (!isManual) {
       await Future.pause(const Duration(seconds: 8));
     }
-    void showReplyCheckResult(String message, {bool isBan = false}) {
-      showDialog(
-        context: Get.context!,
-        barrierDismissible: isManual,
-        builder: (context) {
-          final colorScheme = ColorScheme.of(context);
-          final color = isBan ? colorScheme.error : colorScheme.primary;
-          final actions = [
-            if (isBan)
-              TextButton(
-                onPressed: () {
-                  Get.back();
-                  String? uri;
-                  switch (type) {
-                    case 1:
-                      uri = IdUtils.av2bv(oid);
-                    case 17:
-                      uri = 'https://www.bilibili.com/opus/$oid';
-                  }
-                  if (uri != null) {
-                    Utils.copyText(uri);
-                  }
-                  Get.toNamed(
-                    '/webview',
-                    parameters: {
-                      'url':
-                          'https://www.bilibili.com/h5/comment/appeal?${ThemeUtils.themeUrl(colorScheme.isDark)}',
-                    },
-                  );
-                },
-                child: const Text('申诉'),
-              ),
-            if (!isManual)
-              TextButton(
-                onPressed: Get.back,
-                child: Text(
-                  '关闭',
-                  style: TextStyle(color: colorScheme.outline),
-                ),
-              ),
-          ];
-          return AlertDialog(
-            title: Text.rich(
-              TextSpan(
-                children: [
-                  WidgetSpan(
-                    alignment: .middle,
-                    child: isBan
-                        ? Icon(
-                            size: 22,
-                            color: color,
-                            Icons.highlight_off_outlined,
-                          )
-                        : Icon(
-                            size: 22,
-                            color: color,
-                            Icons.check_circle_outline_rounded,
-                          ),
-                  ),
-                  TextSpan(
-                    text: ' 评论检查结果',
-                    style: TextStyle(color: color),
-                  ),
-                ],
-              ),
-            ),
-            content: SelectionText(message),
-            actions: actions.isEmpty ? null : actions,
-          );
-        },
-      );
+    // 结果不再弹窗，写入全局状态，由评论项自身渲染（通过=✓，未通过=红色背景）
+    void showReplyCheckResult({bool isBan = false}) {
+      checkResults[id] = !isBan;
     }
 
     // root reply
@@ -190,7 +119,7 @@ abstract final class ReplyUtils {
             response.replies?.indexWhere((item) => item.rpid == id) ?? -1;
         if (index != -1) {
           // found
-          showReplyCheckResult('无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message');
+          showReplyCheckResult();
         } else {
           // not found
 
@@ -205,7 +134,7 @@ abstract final class ReplyUtils {
 
           if (res1 is Error) {
             // not found
-            showReplyCheckResult('无法找到你的评论。\n\n你的评论：$message', isBan: true);
+            showReplyCheckResult(isBan: true);
           } else {
             // found
 
@@ -221,24 +150,10 @@ abstract final class ReplyUtils {
 
             if (res2 is Error) {
               // not found
-              showReplyCheckResult(
-                res2.errMsg?.startsWith('12022') == true
-                    ? '你的评论被shadow ban（仅自己可见）！\n\n你的评论: $message'
-                    : '评论不可见(${res2.errMsg}): $message',
-                isBan: true,
-              );
+              showReplyCheckResult(isBan: true);
             } else {
               // found
-              showReplyCheckResult(
-                isManual
-                    ? '无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message'
-                    : '''
-你评论状态有点可疑，虽然无账号翻找评论区获取不到你的评论，但是无账号可通过
-https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$type
-获取你的评论，疑似评论区被戒严或者这是你的视频。
-
-你的评论：$message''',
-              );
+              showReplyCheckResult();
             }
           }
         }
@@ -265,7 +180,7 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
             // not found
           } else {
             // found
-            showReplyCheckResult('无账号状态下找到了你的评论，评论正常！\n\n你的评论：$message');
+            showReplyCheckResult();
             return;
           }
         }
@@ -292,16 +207,13 @@ https://api.bilibili.com/x/v2/reply/reply?oid=$oid&pn=1&ps=20&root=$id&type=$typ
             // not found
           } else {
             // found
-            showReplyCheckResult(
-              '你的评论被shadow ban（仅自己可见）！\n\n你的评论: $message',
-              isBan: true,
-            );
+            showReplyCheckResult(isBan: true);
             return;
           }
         }
       }
 
-      showReplyCheckResult('评论不可见: $message', isBan: true);
+      showReplyCheckResult(isBan: true);
     }
   }
 }
