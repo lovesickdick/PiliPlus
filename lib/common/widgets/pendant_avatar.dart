@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/extra_hittest_stack.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/avatar_badge_type.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
+import 'package:PiliPlus/utils/avatar_frame_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter_svg/svg.dart';
@@ -23,6 +24,7 @@ class PendantAvatar extends StatelessWidget {
     this.liveBottom,
     this.liveFontSize,
     this.onTap,
+    this.avatarFrame = false,
   }) : preferredSize = size,
        badgeSize = badgeSize ?? size / 3,
        badgeType = officialType == null || officialType < 0
@@ -47,6 +49,7 @@ class PendantAvatar extends StatelessWidget {
   final double? liveBottom;
   final double? liveFontSize;
   final VoidCallback? onTap;
+  final bool avatarFrame;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +79,14 @@ class PendantAvatar extends StatelessWidget {
       height: size,
       type: ImageType.avatar,
     );
+    // 命中头像框的用户，头像本体转黑白（saturation=0 去色、保留明暗层次）
+    // 只包图像本身，不包外层的 GestureDetector，避免影响点击
+    if (avatarFrame) {
+      avatar = ColorFiltered(
+        colorFilter: const ColorFilter.mode(Colors.grey, BlendMode.saturation),
+        child: avatar,
+      );
+    }
     if (onTap != null) {
       avatar = GestureDetector(
         behavior: .opaque,
@@ -83,11 +94,37 @@ class PendantAvatar extends StatelessWidget {
         child: avatar,
       );
     }
+    // 指定用户头像框：叠在头像之上、角标之下，抠图圆露出头像
+    Widget? frame;
+    if (avatarFrame) {
+      final provider = AvatarFrameUtils.frameProvider;
+      if (provider != null) {
+        final frameSize = AvatarFrameUtils.frameSize(size);
+        final offset = (size - frameSize) / 2;
+        frame = Positioned(
+          left: offset,
+          top: offset,
+          child: IgnorePointer(
+            child: SizedBox(
+              width: frameSize,
+              height: frameSize,
+              child: Image(
+                image: provider,
+                fit: BoxFit.contain,
+                filterQuality: .medium,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        );
+      }
+    }
     Widget child = ExtraHitTestStack(
       clipBehavior: .none,
       alignment: .center,
       children: [
         avatar,
+        ?frame,
         ?pendant,
         if (roomId != null)
           _buildLive(colorScheme)
@@ -95,7 +132,7 @@ class PendantAvatar extends StatelessWidget {
           _buildBadge(context, colorScheme),
       ],
     );
-    if (showPendant) {
+    if (showPendant || frame != null) {
       return SizedBox.square(
         dimension: preferredSize,
         child: child,

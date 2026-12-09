@@ -31,6 +31,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
+import 'package:PiliPlus/utils/avatar_frame_utils.dart';
 import 'package:PiliPlus/utils/ban_word.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
@@ -578,6 +579,7 @@ class ReplyItemGrpc extends StatelessWidget {
         replyItem.hasMemberV2() &&
         replyItem.memberV2.garb.hasCardImage();
     final hasCardNumber = hasCard && replyItem.memberV2.garb.hasCardNumber();
+    final hasAvatarFrame = AvatarFrameUtils.matches(member.name);
 
     return _replyHeaderLayout(
       context: context,
@@ -595,9 +597,10 @@ class ReplyItemGrpc extends StatelessWidget {
         officialType: member.hasOfficialVerifyType()
             ? member.officialVerifyType.toInt()
             : null,
-        pendantImage: member.hasGarbPendantImage()
+        pendantImage: !hasAvatarFrame && member.hasGarbPendantImage()
             ? member.garbPendantImage
             : null,
+        avatarFrame: hasAvatarFrame,
       ),
       userInfo: _buildUserInfo(colorScheme),
       cardImage: hasCard ? replyItem.memberV2.garb.cardImage : null,

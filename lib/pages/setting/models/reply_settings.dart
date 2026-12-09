@@ -1,15 +1,20 @@
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
+import 'package:PiliPlus/utils/avatar_frame_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
@@ -96,6 +101,21 @@ List<SettingsModel> get replySettings => [
       ReplyGrpc.enableFilter = value.pattern.isNotEmpty;
     },
   ),
+  SwitchModel(
+    title: '指定用户头像框',
+    subtitle: '仅评论区，按用户名匹配替换头像框',
+    leading: const Icon(Icons.account_circle_outlined),
+    setKey: SettingBoxKey.enableAvatarFrame,
+    defaultVal: false,
+    onChanged: (value) => AvatarFrameUtils.init(),
+  ),
+  NormalModel(
+    title: '头像框设置',
+    subtitle: '指定用户名 / 缩放 / 自定义图片',
+    getSubtitle: _avatarFrameSubtitle,
+    leading: const Icon(Icons.image_outlined),
+    onTap: _showAvatarFrameDialog,
+  ),
   NormalModel(
     title: '线程式评论折叠阈值',
     getSubtitle: () => '当前：「${Pref.foldDepth}」，0为不折叠',
@@ -136,6 +156,143 @@ List<SettingsModel> get replySettings => [
         .whenComplete(setState),
   ),
 ];
+
+String _avatarFrameSubtitle() {
+  final names = Pref.avatarFrameNames;
+  final namePart = names.isEmpty ? '未指定用户' : names;
+  final scalePart = Pref.avatarFrameScale == 1.0
+      ? '默认缩放'
+      : '缩放${Pref.avatarFrameScale.toStringAsFixed(2)}x';
+  final imagePart = Pref.avatarFramePath.isEmpty
+      ? '内置头像框'
+      : '自定义:${path.basename(Pref.avatarFramePath)}';
+  return '$namePart · $scalePart · $imagePart';
+}
+
+void _showAvatarFrameDialog(BuildContext context, VoidCallback setState) {
+  String names = Pref.avatarFrameNames;
+  String scaleStr = Pref.avatarFrameScale.toString();
+  String imagePath = Pref.avatarFramePath;
+  final nameController = TextEditingController(text: names);
+  final scaleController = TextEditingController(text: scaleStr);
+
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('头像框设置'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('指定用户名（空格分隔，包含任一关键词即生效）'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: nameController,
+              maxLines: 3,
+              minLines: 1,
+              decoration: const InputDecoration(
+                hintText: '如：火神 最拉胯',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => names = value,
+            ),
+            const SizedBox(height: 16),
+            const Text('缩放修正（1.0 为默认，越大头像框越大）'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: scaleController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*$')),
+              ],
+              decoration: const InputDecoration(
+                suffixText: 'x',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => scaleStr = value,
+            ),
+            const SizedBox(height: 16),
+            const Text('头像框图片（PNG，留空使用内置）'),
+            const SizedBox(height: 8),
+            StatefulBuilder(
+              builder: (context, dialogSetState) => Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      imagePath.isEmpty
+                          ? '内置头像框'
+                          : path.basename(imagePath),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      final result = await FilePicker.pickFile(
+                        type: .custom,
+                        allowedExtensions: const ['png'],
+                      );
+                      if (result == null) return;
+                      try {
+                        final dir = await getApplicationDocumentsDirectory();
+                        final target =
+                            '${dir.path}${Platform.pathSeparator}avatar_frame.png';
+                        await File(result.xFile.path).copy(target);
+                        imagePath = target;
+                        dialogSetState(() {});
+                      } catch (e) {
+                        SmartDialog.showToast('选择失败：$e');
+                      }
+                    },
+                    child: const Text('选择PNG'),
+                  ),
+                  if (imagePath.isNotEmpty)
+                    TextButton(
+                      onPressed: () {
+                        imagePath = '';
+                        dialogSetState(() {});
+                      },
+                      child: const Text('内置'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () {
+            final scale = double.tryParse(scaleStr) ?? 1.0;
+            GStorage.setting.put(SettingBoxKey.avatarFrameNames, names);
+            GStorage.setting.put(
+              SettingBoxKey.avatarFrameScale,
+              scale <= 0 ? 1.0 : scale,
+            );
+            if (imagePath.isEmpty) {
+              GStorage.setting.delete(SettingBoxKey.avatarFramePath);
+            } else {
+              GStorage.setting.put(SettingBoxKey.avatarFramePath, imagePath);
+            }
+            AvatarFrameUtils.init();
+            Get.back();
+            setState();
+            SmartDialog.showToast('已保存');
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+}
 
 void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
   String replyLengthLimit = ReplyItemGrpc.replyLengthLimit.toString();

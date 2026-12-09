@@ -295,6 +295,24 @@ abstract final class Pref {
   static String get banWordForZone =>
       _setting.get(SettingBoxKey.banWordForZone, defaultValue: '');
 
+  /// 是否启用指定用户头像框
+  static bool get enableAvatarFrame =>
+      _setting.get(SettingBoxKey.enableAvatarFrame, defaultValue: false);
+
+  /// 指定用户头像框：空格分隔的用户名（子串匹配，大小写不敏感）
+  static String get avatarFrameNames =>
+      _setting.get(SettingBoxKey.avatarFrameNames, defaultValue: '');
+
+  /// 自定义头像框路径，为空表示使用内置
+  static String get avatarFramePath =>
+      _setting.get(SettingBoxKey.avatarFramePath, defaultValue: '');
+
+  /// 头像框缩放修正系数，1.0 为默认
+  static double get avatarFrameScale {
+    final value = _setting.get(SettingBoxKey.avatarFrameScale, defaultValue: 1.0);
+    return value is num ? value.toDouble() : 1.0;
+  }
+
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
 
