@@ -313,6 +313,16 @@ abstract final class Pref {
     return value is num ? value.toDouble() : 1.0;
   }
 
+  /// 头像框用户昵称白框宽度，默认 3px
+  static double get avatarFrameBorderWidth {
+    final value = _setting.get(SettingBoxKey.avatarFrameBorderWidth, defaultValue: 3.0);
+    return value is num ? value.toDouble() : 3.0;
+  }
+
+  /// 头像框用户粉丝团灯牌文字，默认"纪念账户"
+  static String get avatarFrameMedalText =>
+      _setting.get(SettingBoxKey.avatarFrameMedalText, defaultValue: '纪念账户');
+
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
 

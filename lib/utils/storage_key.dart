@@ -98,6 +98,8 @@ abstract final class SettingBoxKey {
       avatarFrameNames = 'avatarFrameNames',
       avatarFramePath = 'avatarFramePath',
       avatarFrameScale = 'avatarFrameScale',
+      avatarFrameBorderWidth = 'avatarFrameBorderWidth',
+      avatarFrameMedalText = 'avatarFrameMedalText',
       savedRcmdTip = 'savedRcmdTip',
       openInBrowser = 'openInBrowser',
       refreshDisplacement = 'refreshDisplacement',

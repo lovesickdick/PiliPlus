@@ -18,6 +18,8 @@ abstract final class AvatarFrameUtils {
   static String names = Pref.avatarFrameNames;
   static String customPath = Pref.avatarFramePath;
   static double scale = Pref.avatarFrameScale;
+  static double borderWidth = Pref.avatarFrameBorderWidth;
+  static String medalText = Pref.avatarFrameMedalText;
 
   static RegExp? _namesRegExp;
   static ImageProvider? _frameProvider;
@@ -29,6 +31,8 @@ abstract final class AvatarFrameUtils {
     names = Pref.avatarFrameNames;
     customPath = Pref.avatarFramePath;
     scale = Pref.avatarFrameScale;
+    borderWidth = Pref.avatarFrameBorderWidth;
+    medalText = Pref.avatarFrameMedalText;
     _namesRegExp = null;
     _frameProvider = null;
     _frameProviderKey = null;

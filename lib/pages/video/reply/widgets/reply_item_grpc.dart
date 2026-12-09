@@ -616,9 +616,20 @@ class ReplyItemGrpc extends StatelessWidget {
   Widget _buildUserInfo(ColorScheme colorScheme) {
     final member = replyItem.member;
     final isVip = member.vipStatus > 0 && member.vipType == 2;
+    final hasAvatarFrame = AvatarFrameUtils.matches(member.name);
 
     Widget? trailing;
-    if (replyItem.hasMid() && upMid == replyItem.mid) {
+    if (hasAvatarFrame) {
+      // 头像框用户：粉丝团灯牌位置固定显示纪念文字，等级 0（灰色）
+      // 黑底白字（对比度 21:1），避免浅色主题下灰底灰字看不清
+      trailing = MedalWidget(
+        medalName: AvatarFrameUtils.medalText,
+        level: 0,
+        backgroundColor: Colors.black,
+        nameColor: Colors.white,
+        padding: const .symmetric(horizontal: 6, vertical: 1.5),
+      );
+    } else if (replyItem.hasMid() && upMid == replyItem.mid) {
       trailing = const PBadge(
         text: 'UP',
         size: .small,
@@ -635,22 +646,42 @@ class ReplyItemGrpc extends StatelessWidget {
       );
     }
 
+    Widget nameWidget = Text(
+      member.name,
+      maxLines: 1,
+      overflow: .ellipsis,
+      style: TextStyle(
+        color: hasAvatarFrame
+            ? Colors.white
+            : isVip
+            ? colorScheme.vipColor
+            : colorScheme.outline,
+        fontSize: 13,
+      ),
+    );
+    if (hasAvatarFrame) {
+      // 头像框用户：昵称去大会员红色，改为黑底白字 + 白框包围
+      nameWidget = Container(
+        padding: const .symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: Style.mdRadius,
+          border: Border.all(color: Colors.white, width: AvatarFrameUtils.borderWidth),
+        ),
+        child: nameWidget,
+      );
+    }
+
     return _replyUserInfoLayout(
       nameRow: _replyUserNameRow(
-        name: Text(
-          member.name,
-          maxLines: 1,
-          overflow: .ellipsis,
-          style: TextStyle(
-            color: isVip ? colorScheme.vipColor : colorScheme.outline,
-            fontSize: 13,
-          ),
-        ),
-        level: BiliUtils.levelPicture(
-          member.level.toInt(),
-          isSeniorMember: member.isSeniorMember == 1,
-          height: 11,
-        ),
+        name: nameWidget,
+        level: hasAvatarFrame
+            ? BiliUtils.levelPicture(0, height: 11)
+            : BiliUtils.levelPicture(
+                member.level.toInt(),
+                isSeniorMember: member.isSeniorMember == 1,
+                height: 11,
+              ),
         trailing: trailing,
       ),
       timeLine: Text.rich(

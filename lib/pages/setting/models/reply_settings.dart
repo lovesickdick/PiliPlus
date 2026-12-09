@@ -173,8 +173,12 @@ void _showAvatarFrameDialog(BuildContext context, VoidCallback setState) {
   String names = Pref.avatarFrameNames;
   String scaleStr = Pref.avatarFrameScale.toString();
   String imagePath = Pref.avatarFramePath;
+  String borderStr = Pref.avatarFrameBorderWidth.toString();
+  String medalText = Pref.avatarFrameMedalText;
   final nameController = TextEditingController(text: names);
   final scaleController = TextEditingController(text: scaleStr);
+  final borderController = TextEditingController(text: borderStr);
+  final medalController = TextEditingController(text: medalText);
 
   showDialog(
     context: context,
@@ -212,6 +216,32 @@ void _showAvatarFrameDialog(BuildContext context, VoidCallback setState) {
                 border: OutlineInputBorder(),
               ),
               onChanged: (value) => scaleStr = value,
+            ),
+            const SizedBox(height: 16),
+            const Text('昵称白框宽度（px，默认 3）'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: borderController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*$')),
+              ],
+              decoration: const InputDecoration(
+                suffixText: 'px',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => borderStr = value,
+            ),
+            const SizedBox(height: 16),
+            const Text('粉丝团灯牌文字（默认：纪念账户）'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: medalController,
+              decoration: const InputDecoration(
+                hintText: '纪念账户',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => medalText = value,
             ),
             const SizedBox(height: 16),
             const Text('头像框图片（PNG，留空使用内置）'),
@@ -272,10 +302,19 @@ void _showAvatarFrameDialog(BuildContext context, VoidCallback setState) {
         TextButton(
           onPressed: () {
             final scale = double.tryParse(scaleStr) ?? 1.0;
+            final border = double.tryParse(borderStr) ?? 3.0;
             GStorage.setting.put(SettingBoxKey.avatarFrameNames, names);
             GStorage.setting.put(
               SettingBoxKey.avatarFrameScale,
               scale <= 0 ? 1.0 : scale,
+            );
+            GStorage.setting.put(
+              SettingBoxKey.avatarFrameBorderWidth,
+              border < 0 ? 0.0 : border,
+            );
+            GStorage.setting.put(
+              SettingBoxKey.avatarFrameMedalText,
+              medalText.trim().isEmpty ? '纪念账户' : medalText.trim(),
             );
             if (imagePath.isEmpty) {
               GStorage.setting.delete(SettingBoxKey.avatarFramePath);
