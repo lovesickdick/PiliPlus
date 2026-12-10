@@ -187,6 +187,9 @@ class VideoDetailController extends GetxController
   late final RxBool isVertical;
   late final RxDouble scrollRatio = 0.0.obs;
 
+  /// 完全隐藏视频区域，让评论区占满屏幕
+  late final RxBool isVideoHidden = false.obs;
+
   ScrollController? _scrollCtr;
   ScrollController get scrollCtr => _scrollCtr ??= ScrollController();
 

@@ -172,7 +172,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
               final running = autoReplyCtr.running.value;
               return Positioned(
                 left: 12,
-                bottom: 12,
+                bottom: 12 + padding.bottom,
                 child: _buildAutoStatusBar(running, colorScheme),
               );
             }),
@@ -229,7 +229,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             const SizedBox(width: 8),
             Expanded(
               child: Obx(() => Text(
-                '竞评 ${autoReplyCtr.round.value}轮 · ${autoReplyCtr.status.value}',
+                '${autoReplyCtr.modeLabel.value} ${autoReplyCtr.round.value}轮 · ${autoReplyCtr.status.value}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: colorScheme.onSurface),

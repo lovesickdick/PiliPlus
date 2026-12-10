@@ -534,6 +534,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             controller: videoDetailController.scrollCtr,
             scrollBehavior: const NoOverscrollIndicator(),
             pinnedHeaderSliverHeightBuilder: () {
+              if (videoDetailController.isVideoHidden.value) return 0;
               double pinnedHeight = this.isFullScreen || !isPortrait
                   ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
                   : videoDetailController.isExpanding ||
@@ -560,28 +561,41 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               return pinnedHeight;
             },
             headerSliverBuilder: (context, innerBoxIsScrolled) {
-              final height = isFullScreen || !isPortrait
-                  ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
-                  : videoDetailController.isExpanding ||
-                        videoDetailController.isCollapsing
-                  ? videoDetailController.animHeight
-                  : videoDetailController.videoHeight;
+              final isHidden = videoDetailController.isVideoHidden.value;
+              final height = isHidden
+                  ? 0.0
+                  : isFullScreen || !isPortrait
+                      ? maxHeight -
+                          (isWindowMode && !isPortrait ? 0 : padding.top)
+                      : videoDetailController.isExpanding ||
+                            videoDetailController.isCollapsing
+                          ? videoDetailController.animHeight
+                          : videoDetailController.videoHeight;
+              final playerHeight = isHidden
+                  ? videoDetailController.videoHeight
+                  : height;
               return [
                 VideoHeader(
-                  minExtent: kToolbarHeight,
+                  minExtent: isHidden ? 0 : kToolbarHeight,
                   maxExtent: height,
                   minVideoHeight: videoDetailController.minVideoHeight,
                   onScrollRatioChanged: videoDetailController.scrollRatio.call,
-                  child: Stack(
-                    clipBehavior: .none,
-                    children: [
-                      SizedBox(
-                        width: maxWidth,
-                        height: height,
-                        child: videoPlayer(width: maxWidth, height: height),
-                      ),
-                      _buildHeaderOverlay(),
-                    ],
+                  child: Offstage(
+                    offstage: isHidden,
+                    child: Stack(
+                      clipBehavior: .none,
+                      children: [
+                        SizedBox(
+                          width: maxWidth,
+                          height: playerHeight,
+                          child: videoPlayer(
+                            width: maxWidth,
+                            height: playerHeight,
+                          ),
+                        ),
+                        _buildHeaderOverlay(),
+                      ],
+                    ),
                   ),
                 ),
               ];
@@ -590,7 +604,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               key: videoDetailController.childKey,
               body: Column(
                 children: [
-                  buildTabBar(onTap: videoDetailController.animToTop),
+                  buildTabBar(
+                    onTap: videoDetailController.animToTop,
+                    showHideVideoButton: true,
+                  ),
                   Expanded(
                     child: tabBarView(
                       hitTestBehavior: .translucent,
@@ -1298,6 +1315,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     String? introText,
     bool showIntro = true,
     VoidCallback? onTap,
+    bool showHideVideoButton = false,
   }) {
     final tabs = [
       if (showIntro)
@@ -1393,6 +1411,29 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: 96.0 * tabs.length),
                     child: tabBar(),
+                  ),
+                ),
+              ),
+            if (showHideVideoButton)
+              Obx(
+                () => SizedBox.square(
+                  dimension: 38,
+                  child: IconButton(
+                    tooltip: videoDetailController.isVideoHidden.value
+                        ? '显示视频'
+                        : '隐藏视频',
+                    onPressed: () {
+                      videoDetailController.isVideoHidden.value =
+                          !videoDetailController.isVideoHidden.value;
+                      videoDetailController.refreshPage();
+                    },
+                    icon: Icon(
+                      videoDetailController.isVideoHidden.value
+                          ? Icons.keyboard_arrow_down
+                          : Icons.keyboard_arrow_up,
+                      size: 22,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),

@@ -292,6 +292,10 @@ abstract final class Pref {
   static String get banWordForReply =>
       _setting.get(SettingBoxKey.banWordForReply, defaultValue: '');
 
+  /// 评论 IP 属地显示模板：<ip> 占位符替换为真实归属地；空串表示使用默认格式
+  static String get ipLocationFormat =>
+      _setting.get(SettingBoxKey.ipLocationFormat, defaultValue: '');
+
   static String get banWordForZone =>
       _setting.get(SettingBoxKey.banWordForZone, defaultValue: '');
 
@@ -428,6 +432,23 @@ abstract final class Pref {
   /// 是否在评论区下方显示竞评状态栏，默认关
   static bool get autoTopShowBar =>
       _setting.get(SettingBoxKey.autoTopShowBar, defaultValue: false);
+
+  /// 发送模式：0=仅竞评触发，1=每天定时，2=循环间隔，3=补评（评论区前3无我则发）
+  static int get autoSendMode {
+    final value = _setting.get(SettingBoxKey.autoSendMode, defaultValue: 0);
+    final mode = value is num ? value.toInt() : 0;
+    return mode >= 0 && mode <= 3 ? mode : 0;
+  }
+
+  /// 每天定时发送的时刻（HH:mm），默认 20:00
+  static String get autoSendTime =>
+      _setting.get(SettingBoxKey.autoSendTime, defaultValue: '20:00');
+
+  /// 补评：评论区前3无我时检查补发的间隔（秒），默认 180（3 分钟）
+  static int get autoReportCheckSec {
+    final value = _setting.get(SettingBoxKey.autoReportCheckSec, defaultValue: 180);
+    return value is num && value > 0 ? value.toInt() : 180;
+  }
 
   static bool get appRcmd =>
       _setting.get(SettingBoxKey.appRcmd, defaultValue: true);

@@ -93,6 +93,7 @@ abstract final class SettingBoxKey {
       cdnSpeedTest = 'cdnSpeedTest',
       horizontalPreview = 'horizontalPreview',
       banWordForReply = 'banWordForReply',
+      ipLocationFormat = 'ipLocationFormat',
       banWordForZone = 'banWordForZone',
       enableAvatarFrame = 'enableAvatarFrame',
       avatarFrameNames = 'avatarFrameNames',
@@ -196,7 +197,12 @@ abstract final class SettingBoxKey {
       autoTopByLatest = 'autoTopByLatest',
       autoTopBySubReply = 'autoTopBySubReply',
       autoTopSubMinLen = 'autoTopSubMinLen',
-      autoTopShowBar = 'autoTopShowBar';
+      autoTopShowBar = 'autoTopShowBar',
+      // 定时/循环发送 / 补评
+      autoSendMode = 'autoSendMode',
+      autoSendTime = 'autoSendTime',
+      // 补评检查间隔（秒）
+      autoReportCheckSec = 'autoReportCheckSec';
 
   static const String superChatType = 'superChatType',
       enableFullScreenSC = 'enableFullScreenSC',

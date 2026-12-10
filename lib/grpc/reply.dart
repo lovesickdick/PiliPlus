@@ -147,12 +147,13 @@ abstract final class ReplyGrpc {
     required int type,
     required int sort,
     required int page,
+    String? offset,
   }) async {
     try {
       final res = await ReplyHttp.replyList(
         isLogin: Accounts.main.isLogin,
         oid: oid,
-        nextOffset: '',
+        nextOffset: offset ?? '',
         type: type,
         page: page,
         sort: sort,
@@ -241,6 +242,7 @@ abstract final class ReplyGrpc {
         type: type,
         sort: mode == Mode.MAIN_LIST_TIME ? 0 : 1,
         page: page,
+        offset: offset,
       );
       _applyLocations(response.replies, locations);
       if (response.hasUpTop()) {

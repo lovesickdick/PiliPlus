@@ -66,6 +66,11 @@ import 'package:protobuf/protobuf.dart';
 
 part 'package:PiliPlus/common/widgets/context_menu/reply_menu_helper.dart';
 
+String _formatIpLocationText(String location) {
+  final format = Pref.ipLocationFormat;
+  return format.isEmpty ? ' • $location' : format.replaceAll('<ip>', location);
+}
+
 const _replyTextButtonStyle = ButtonStyle(
   visualDensity: VisualDensity.compact,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -697,7 +702,9 @@ class ReplyItemGrpc extends StatelessWidget {
           children: replyItem.replyControl.hasLocation()
               ? [
                   TextSpan(
-                    text: ' • ${replyItem.replyControl.location}',
+                    text: _formatIpLocationText(
+                      replyItem.replyControl.location,
+                    ),
                   ),
                 ]
               : null,

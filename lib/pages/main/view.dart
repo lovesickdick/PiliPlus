@@ -343,6 +343,13 @@ class _MainAppState extends PopScopeState<MainApp>
           removeTop: true,
           child: bottomNav,
         );
+        // 浮动导航栏内部已自带 viewPadding.bottom 占位，仅普通导航栏需要在此补齐
+        if (!_mainController.floatingNavBar) {
+          bottomNav = Padding(
+            padding: EdgeInsets.only(bottom: _padding.bottom),
+            child: bottomNav,
+          );
+        }
       }
       padding = _padding.copyWith(bottom: 0);
     } else {

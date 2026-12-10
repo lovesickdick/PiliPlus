@@ -6,6 +6,7 @@ import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/common/reply/auto_reply_controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/avatar_frame_utils.dart';
@@ -102,6 +103,12 @@ List<SettingsModel> get replySettings => [
       ReplyGrpc.enableFilter = value.pattern.isNotEmpty;
     },
   ),
+  NormalModel(
+    title: 'IP属地显示格式',
+    getSubtitle: _ipLocationFormatSubtitle,
+    leading: const Icon(Icons.location_on_outlined),
+    onTap: _showIpLocationFormatDialog,
+  ),
   SwitchModel(
     title: '指定用户头像框',
     subtitle: '仅评论区，按用户名匹配替换头像框',
@@ -186,7 +193,186 @@ List<SettingsModel> get replySettings => [
     leading: const Icon(Icons.settings_outlined),
     onTap: _showAutoTopDialog,
   ),
+  NormalModel(
+    title: '定时/循环发送',
+    subtitle: '每天定时 / 按间隔循环 / 补评（前3无我则发），复用刷置顶配置',
+    getSubtitle: _autoSendSubtitle,
+    leading: const Icon(Icons.schedule_outlined),
+    onTap: _showAutoSendDialog,
+  ),
 ];
+
+String _ipLocationFormatSubtitle() {
+  final format = Pref.ipLocationFormat;
+  return format.isEmpty ? '默认：• <ip>（<ip> 代表归属地）' : '当前：$format';
+}
+
+void _showIpLocationFormatDialog(BuildContext context, VoidCallback setState) {
+  String format = Pref.ipLocationFormat;
+  final controller = TextEditingController(text: format);
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('IP属地显示格式'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '用 <ip> 代表真实归属地。例：填「ip归属地:<ip>」显示「ip归属地:广东」；留空恢复默认。',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            autofocus: true,
+            controller: controller,
+            decoration: const InputDecoration(
+              hintText: 'ip归属地:<ip>',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) => format = value,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('取消')),
+        TextButton(
+          onPressed: () {
+            Get.back();
+            GStorage.setting.put(
+              SettingBoxKey.ipLocationFormat,
+              format.trim(),
+            );
+            setState();
+            SmartDialog.showToast('已保存');
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 定时/循环发送入口副标题
+String _autoSendSubtitle() {
+  const labels = ['仅竞评触发', '每天定时', '循环间隔', '补评'];
+  final mode = Pref.autoSendMode;
+  final modeLabel = mode >= 0 && mode < labels.length ? labels[mode] : '仅竞评触发';
+  return switch (mode) {
+    1 => '$modeLabel ${Pref.autoSendTime}',
+    2 => '$modeLabel 每${Pref.autoTopIntervalSec}s',
+    3 => '$modeLabel 每${Pref.autoReportCheckSec}s检查',
+    _ => modeLabel,
+  };
+}
+
+void _showAutoSendDialog(BuildContext context, VoidCallback setState) {
+  int mode = Pref.autoSendMode;
+  String time = Pref.autoSendTime;
+  String checkSecStr = Pref.autoReportCheckSec.toString();
+  final timeController = TextEditingController(text: time);
+  final checkSecController = TextEditingController(text: checkSecStr);
+
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('定时/循环发送'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('发送内容/图片/表情/删旧/间隔均复用「刷置顶设置」。四种模式互斥，互不叠加。'),
+            const SizedBox(height: 12),
+            ListTile(
+              title: const Text('发送模式'),
+              subtitle: Text(const [
+                '仅竞评触发（原逻辑：对手优先/新子回复/掉出前列才发）',
+                '每天定时（到设定时刻发一条，依赖 App 前台存活）',
+                '循环间隔（每轮间隔 + 轮数上限，复用刷置顶配置）',
+                '补评（当前视频评论区前3无我的评论时补发一条）',
+              ][mode]),
+              onTap: () async {
+                final result = await showDialog<int>(
+                  context: context,
+                  builder: (context) => SelectDialog<int>(
+                    title: '发送模式',
+                    value: mode,
+                    values: const [
+                      (0, '仅竞评触发'),
+                      (1, '每天定时'),
+                      (2, '循环间隔'),
+                      (3, '补评（前3无我则发）'),
+                    ],
+                  ),
+                );
+                if (result != null) {
+                  mode = result;
+                  setState();
+                }
+              },
+            ),
+            Padding(
+              padding: const .only(top: 12),
+              child: TextField(
+                controller: timeController,
+                decoration: const InputDecoration(
+                  labelText: '每天定时时刻（HH:mm）',
+                  hintText: '如：20:00',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) => time = value,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('补评设置', style: TextStyle(fontWeight: FontWeight.w500)),
+            Padding(
+              padding: const .only(top: 8),
+              child: TextField(
+                controller: checkSecController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: '补评检查间隔（秒，最小 30，默认 180）',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) => checkSecStr = value,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('取消')),
+        TextButton(
+          child: const Text('保存'),
+          onPressed: () {
+            final parts = time.split(':');
+            final h = int.tryParse(parts.first);
+            final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;
+            if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+              SmartDialog.showToast('时刻格式无效，应为 HH:mm（如 20:00）');
+              return;
+            }
+            final normalized = '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+            final checkSec = int.tryParse(checkSecStr) ?? 180;
+            final modeChanged = Pref.autoSendMode != mode;
+            GStorage.setting
+              ..put(SettingBoxKey.autoSendMode, mode)
+              ..put(SettingBoxKey.autoSendTime, normalized)
+              ..put(SettingBoxKey.autoReportCheckSec, checkSec < 30 ? 30 : checkSec);
+            // 改模式立即停止一切运行，杜绝跨模式残留
+            if (modeChanged) AutoReplyController.stopAll();
+            Get.back();
+            setState();
+            SmartDialog.showToast('已保存：${const ['仅竞评触发', '每天定时', '循环间隔', '补评'][mode]}${mode == 1 ? ' $normalized' : ''}');
+          },
+        ),
+      ],
+    ),
+  );
+}
 
 String _autoTopSubtitle() {
   final rival = Pref.autoTopRivalName;
