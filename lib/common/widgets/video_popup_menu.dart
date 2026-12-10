@@ -228,7 +228,7 @@ class VideoPopupMenu extends StatelessWidget {
                         );
                       } else {
                         final webItem = videoItem is BaseRcmdVideoItemModel
-                            ? videoItem
+                            ? videoItem as BaseRcmdVideoItemModel
                             : null;
                         showDialog(
                           context: context,
