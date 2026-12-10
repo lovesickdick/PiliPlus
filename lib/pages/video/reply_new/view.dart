@@ -22,6 +22,7 @@ import 'package:PiliPlus/pages/emote/controller.dart';
 import 'package:PiliPlus/pages/emote/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/reply_search_item/view.dart';
+import 'package:PiliPlus/utils/comment_text_processor.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/latex_to_unicode.dart';
@@ -68,6 +69,21 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   final heroTag = Get.arguments?['heroTag'];
 
   final RxBool _latexOn = false.obs;
+
+  // 发评辅助：新增表情 / 和谐字（发送时才处理，编辑区保持原文）
+  final RxBool _addEmoji = Pref.replyAddEmoji.obs;
+
+  /// 发送文本 = 和谐字替换 + 随机表情；未勾选新增表情时只做和谐字替换。
+  String _processMessage(String raw) {
+    final custom = Pref.replyHarmonyWords;
+    final harmony = CommentTextProcessor.applyHarmony(raw, customRules: custom);
+    if (!_addEmoji.value) return harmony;
+    final emojis = CommentTextProcessor.emojisOfActiveScheme(
+      Pref.replyEmojiSchemes,
+      Pref.replyEmojiSchemeActive,
+    );
+    return CommentTextProcessor.insertEmojis(harmony, emojis);
+  }
 
   @override
   void dispose() {
@@ -195,6 +211,15 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
                   size: 22,
                 ),
                 selected: _syncToDynamic.value,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Obx(
+              () => ToolbarIconButton(
+                tooltip: '新增表情',
+                onPressed: _addEmoji.toggle,
+                icon: const Icon(Icons.emoji_emotions_outlined, size: 22),
+                selected: _addEmoji.value,
               ),
             ),
             const Spacer(),
@@ -378,7 +403,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         atNameToMid[e.rawText] ??= int.parse(e.id!);
       }
     }
-    final message = editController.rawText;
+    final message = _processMessage(editController.rawText);
     final res = await VideoHttp.replyAdd(
       type: widget.replyType,
       oid: widget.oid,

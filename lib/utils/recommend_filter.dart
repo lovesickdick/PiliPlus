@@ -33,7 +33,7 @@ abstract final class RecommendFilter {
 
   /// hot/rank/[filterAll]
   static bool filterTitle(String title) {
-    return (enableFilter && rcmdRegExp.hasMatch(title));
+    return enableFilter && BanWord.matches(rcmdRegExp, title);
   }
 
   /// [filterAll]

@@ -128,7 +128,7 @@ abstract final class VideoHttp {
     }
     if (enableFilter &&
         i['args']?['tname'] != null &&
-        zoneRegExp.hasMatch(i['args']['tname'])) {
+        BanWord.matches(zoneRegExp, i['args']['tname'] as String?)) {
       return true;
     }
     return false;
@@ -211,7 +211,9 @@ abstract final class VideoHttp {
     if (RecommendFilter.filterLikeRatio(i['stat']['like'], i['stat']['view'])) {
       return false;
     }
-    if (enableFilter && i['tname'] != null && zoneRegExp.hasMatch(i['tname'])) {
+    if (enableFilter &&
+        i['tname'] != null &&
+        BanWord.matches(zoneRegExp, i['tname'] as String?)) {
       return false;
     }
     return true;
@@ -589,7 +591,28 @@ abstract final class VideoHttp {
   static Future<LoadingState<void>> dislikeVideo({
     required String bvid,
     required bool type,
+    int? mid,
+    String trackId = '',
   }) async {
+    if (Accounts.isCookieLogin) {
+      // Web 端无独立「点踩」接口，等价于推荐的「不感兴趣 / 撤销」
+      final id = IdUtils.bv2av(bvid);
+      return type
+          ? feedbackDislike(
+              goto: 'av',
+              id: id,
+              mid: mid ?? 0,
+              reasonId: 1,
+              trackId: trackId,
+            )
+          : feedbackDislikeCancel(
+              goto: 'av',
+              id: id,
+              mid: mid ?? 0,
+              reasonId: 1,
+              trackId: trackId,
+            );
+    }
     if (Accounts.main.accessKey.isNullOrEmpty) {
       return const Error('点踩仅支持 APP 扫码/密码/短信登录的账号，Cookie 登录不支持');
     }
@@ -614,7 +637,18 @@ abstract final class VideoHttp {
     required int id,
     int? reasonId,
     int? feedbackId,
+    int? mid,
+    String trackId = '',
   }) async {
+    if (Accounts.isCookieLogin) {
+      return feedbackDislike(
+        goto: goto,
+        id: id,
+        mid: mid ?? 0,
+        reasonId: reasonId ?? 1,
+        trackId: trackId,
+      );
+    }
     if (Accounts.get(AccountType.recommend).accessKey.isNullOrEmpty) {
       return const Error('不感兴趣反馈仅支持 APP 扫码/密码/短信登录的账号，Cookie 登录不支持');
     }
@@ -643,7 +677,18 @@ abstract final class VideoHttp {
     required int id,
     int? reasonId,
     int? feedbackId,
+    int? mid,
+    String trackId = '',
   }) async {
+    if (Accounts.isCookieLogin) {
+      return feedbackDislikeCancel(
+        goto: goto,
+        id: id,
+        mid: mid ?? 0,
+        reasonId: reasonId ?? 1,
+        trackId: trackId,
+      );
+    }
     if (Accounts.get(AccountType.recommend).accessKey.isNullOrEmpty) {
       return const Error('不感兴趣反馈仅支持 APP 扫码/密码/短信登录的账号，Cookie 登录不支持');
     }
@@ -663,6 +708,85 @@ abstract final class VideoHttp {
     } else {
       return Error(res.data['message']);
     }
+  }
+
+  // Web端推荐不感兴趣反馈（Cookie 登录，走 cookie + csrf）
+  static Future<LoadingState<void>> feedbackDislike({
+    required String goto,
+    required int id,
+    required int mid,
+    required int reasonId,
+    String trackId = '',
+  }) =>
+      _feedbackDislikeRequest(
+        cancel: false,
+        goto: goto,
+        id: id,
+        mid: mid,
+        reasonId: reasonId,
+        trackId: trackId,
+      );
+
+  // Web端推荐不感兴趣撤销
+  static Future<LoadingState<void>> feedbackDislikeCancel({
+    required String goto,
+    required int id,
+    required int mid,
+    required int reasonId,
+    String trackId = '',
+  }) =>
+      _feedbackDislikeRequest(
+        cancel: true,
+        goto: goto,
+        id: id,
+        mid: mid,
+        reasonId: reasonId,
+        trackId: trackId,
+      );
+
+  static Future<LoadingState<void>> _feedbackDislikeRequest({
+    required bool cancel,
+    required String goto,
+    required int id,
+    required int mid,
+    required int reasonId,
+    required String trackId,
+  }) async {
+    final account = Accounts.get(AccountType.recommend);
+    if (!account.isLogin || account.csrf.isEmpty) {
+      return const Error('账号未登录');
+    }
+    final res = await Request().post(
+      cancel ? Api.feedbackDislikeCancel : Api.feedbackDislike,
+      data: {
+        'app_id': 100,
+        'platform': 5,
+        'from_spmid': '',
+        'spmid': '333.1007.0.0',
+        'goto': goto,
+        'id': id,
+        'mid': mid,
+        'track_id': trackId,
+        'feedback_page': 1,
+        'reason_id': reasonId,
+        'csrf': account.csrf,
+      },
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        headers: {
+          'origin': 'https://www.bilibili.com',
+          'referer': 'https://www.bilibili.com/',
+          'user-agent': BrowserUa.pc,
+        },
+        extra: {'account': account},
+      ),
+    );
+    if (res.data is Map && res.data['code'] == 0) {
+      return const Success(null);
+    }
+    return Error(
+      res.data is String ? res.data : res.data['message'] ?? '请求失败',
+    );
   }
 
   // 发表评论 replyAdd

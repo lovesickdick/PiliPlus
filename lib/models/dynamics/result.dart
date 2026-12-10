@@ -68,11 +68,11 @@ class DynamicsDataModel {
         }
         if (enableFilter) {
           if (item.orig case final orig?) {
-            if (banWordForDyn.hasMatch(_getMatchText(orig))) {
+            if (BanWord.matches(banWordForDyn, _getMatchText(orig))) {
               continue;
             }
           }
-          if (banWordForDyn.hasMatch(_getMatchText(item))) {
+          if (BanWord.matches(banWordForDyn, _getMatchText(item))) {
             continue;
           }
         }

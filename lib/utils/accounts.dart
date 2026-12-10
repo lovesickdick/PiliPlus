@@ -14,6 +14,11 @@ abstract final class Accounts {
   );
   static bool get isMainVip => Pref.userInfoCache?.vipStatus == 1;
   static bool get isVideoVip => main == video ? isMainVip : true;
+
+  /// 全局标记：主账号为 Cookie 登录（无 APP access_key）。
+  /// 需要 Web 回退的写操作统一读此标记，避免各页面重复判断。
+  static bool get isCookieLogin =>
+      main.isLogin && (main.accessKey == null || main.accessKey!.isEmpty);
   static Account get main => accountMode[AccountType.main.index];
   static Account get video => accountMode[AccountType.video.index];
   static Account get heartbeat => accountMode[AccountType.heartbeat.index];

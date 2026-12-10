@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/avatar_frame_utils.dart';
+import 'package:PiliPlus/utils/comment_text_processor.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -199,6 +200,34 @@ List<SettingsModel> get replySettings => [
     getSubtitle: _autoSendSubtitle,
     leading: const Icon(Icons.schedule_outlined),
     onTap: _showAutoSendDialog,
+  ),
+  const SwitchModel(
+    title: '发评默认新增表情',
+    subtitle: '输入框的「新增表情」开关默认位置',
+    leading: Icon(Icons.emoji_emotions_outlined),
+    setKey: SettingBoxKey.replyAddEmoji,
+    defaultVal: false,
+  ),
+  NormalModel(
+    title: '随机表情方案',
+    subtitle: '多套方案，每行一套：名称=[表情] [表情]',
+    getSubtitle: _emojiSchemesSubtitle,
+    leading: const Icon(Icons.emoji_emotions_outlined),
+    onTap: _showEmojiSchemesDialog,
+  ),
+  NormalModel(
+    title: '激活表情方案',
+    subtitle: '选择当前使用哪一套',
+    getSubtitle: _activeEmojiSchemeSubtitle,
+    leading: const Icon(Icons.check_circle_outline_rounded),
+    onTap: _showActiveEmojiSchemeDialog,
+  ),
+  NormalModel(
+    title: '和谐字同义替换',
+    subtitle: '每行一组：原词 同义词（空格分隔）',
+    getSubtitle: _harmonyWordsSubtitle,
+    leading: const Icon(Icons.enhance_photo_translate_outlined),
+    onTap: _showHarmonyWordsDialog,
   ),
 ];
 
@@ -954,4 +983,164 @@ Future<void> _showReplyDepthDialog(
     GStorage.setting.put(SettingBoxKey.foldDepth, res.toInt());
     setState();
   }
+}
+
+// ---- 发评辅助：随机表情方案 + 和谐字 ----
+
+List<(String, List<String>)> _parseEmojiSchemes(String raw) {
+  final result = <(String, List<String>)>[];
+  for (final line in raw.split('\n')) {
+    final idx = line.indexOf('=');
+    if (idx < 0) continue;
+    final name = line.substring(0, idx).trim();
+    if (name.isEmpty) continue;
+    final emojis = CommentTextProcessor.parseEmojis(line.substring(idx + 1));
+    result.add((name, emojis));
+  }
+  return result;
+}
+
+String _emojiSchemesSubtitle() {
+  final schemes = _parseEmojiSchemes(Pref.replyEmojiSchemes);
+  return '${schemes.length} 套：${schemes.map((e) => e.$1).join(' / ')}';
+}
+
+String _activeEmojiSchemeSubtitle() => '当前：${Pref.replyEmojiSchemeActive}';
+
+String _harmonyWordsSubtitle() {
+  final custom = CommentTextProcessor.parseHarmonyRules(Pref.replyHarmonyWords);
+  return custom.isEmpty
+      ? '内置 ${CommentTextProcessor.builtinHarmony.length} 组，点击添加自定义'
+      : '内置 ${CommentTextProcessor.builtinHarmony.length} 组 + 自定义 ${custom.length} 组';
+}
+
+Future<void> _showEmojiSchemesDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  String raw = Pref.replyEmojiSchemes;
+  final controller = TextEditingController(text: raw);
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('随机表情方案'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '每行一套，格式「名称=[表情1] [表情2] ...」。可增加、删除、编辑任意套。'
+              '保存后在「激活表情方案」选择使用哪一套。',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              autofocus: true,
+              controller: controller,
+              minLines: 4,
+              maxLines: 10,
+              onChanged: (value) => raw = value,
+              decoration: const InputDecoration(
+                hintText: '默认=[鸭科夫_流汗鸭] [偷笑] [吃瓜]',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('取消')),
+        TextButton(
+          onPressed: () {
+            final parsed = _parseEmojiSchemes(raw);
+            if (parsed.isEmpty) {
+              SmartDialog.showToast('至少保留一套有效方案');
+              return;
+            }
+            Get.back();
+            GStorage.setting.put(SettingBoxKey.replyEmojiSchemes, raw);
+            setState();
+            SmartDialog.showToast('已保存');
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _showActiveEmojiSchemeDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final schemes = _parseEmojiSchemes(Pref.replyEmojiSchemes);
+  if (schemes.isEmpty) {
+    SmartDialog.showToast('请先添加表情方案');
+    return;
+  }
+  final current = Pref.replyEmojiSchemeActive;
+  final res = await showDialog<String>(
+    context: context,
+    builder: (context) => SelectDialog<String>(
+      title: '激活表情方案',
+      value: schemes.any((e) => e.$1 == current) ? current : schemes.first.$1,
+      values: schemes.map((e) => (e.$1, e.$1)).toList(),
+    ),
+  );
+  if (res != null) {
+    GStorage.setting.put(SettingBoxKey.replyEmojiSchemeActive, res);
+    setState();
+  }
+}
+
+Future<void> _showHarmonyWordsDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  String raw = Pref.replyHarmonyWords;
+  final controller = TextEditingController(text: raw);
+  await showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      constraints: Style.dialogFixedConstraints,
+      title: const Text('和谐字同义替换'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '每行一组「原词 同义词」，空格分隔。内置表始终生效，自定义规则优先于内置。'
+              '例：脑子 恼子',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              autofocus: true,
+              controller: controller,
+              minLines: 5,
+              maxLines: 12,
+              onChanged: (value) => raw = value,
+              decoration: const InputDecoration(
+                hintText: '脑子 恼子\n傻 刹',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('取消')),
+        TextButton(
+          onPressed: () {
+            Get.back();
+            GStorage.setting.put(SettingBoxKey.replyHarmonyWords, raw);
+            setState();
+            SmartDialog.showToast('已保存');
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
 }

@@ -5,6 +5,7 @@ abstract class BaseRcmdVideoItemModel extends BaseVideoItemModel {
   String? goto;
   String? uri;
   String? rcmdReason;
+  String trackId = '';
 
   // app推荐专属
   int? param;
@@ -18,6 +19,7 @@ class RcmdVideoItemModel extends BaseRcmdVideoItemModel {
     cid = json["cid"];
     goto = json["goto"];
     uri = json["uri"];
+    trackId = json['track_id'] ?? '';
     cover = json["pic"];
     title = json["title"];
     duration = json["duration"];

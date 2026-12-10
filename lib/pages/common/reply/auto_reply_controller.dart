@@ -9,6 +9,7 @@ import 'package:PiliPlus/http/msg.dart' show MsgHttp;
 import 'package:PiliPlus/http/video.dart' show VideoHttp;
 import 'package:PiliPlus/utils/accounts.dart' show Accounts;
 import 'package:PiliPlus/utils/storage_pref.dart' show Pref;
+import 'package:PiliPlus/utils/text_match.dart' show TextMatch;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart'
     show SmartDialog;
 import 'package:get/get.dart';
@@ -485,7 +486,7 @@ class AutoReplyController extends GetxController {
     final limit = n < topN.length ? n : topN.length;
     for (var i = 0; i < limit; i++) {
       final name = topN[i].member.name;
-      if (name.contains(rival) && rivalIdx == -1) rivalIdx = i;
+      if (TextMatch.contains(name, rival) && rivalIdx == -1) rivalIdx = i;
       if (topN[i].mid.toInt() == _myMid && myIdx == -1) myIdx = i;
     }
     if (rivalIdx == -1) return false;

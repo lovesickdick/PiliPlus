@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -338,6 +339,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
     required ProfileType type,
     dynamic datum,
   }) async {
+    if (!Accounts.main.isLogin) {
+      SmartDialog.showToast('账号未登录');
+      return;
+    }
+    if (Accounts.isCookieLogin) {
+      return _updateWeb(type: type, datum: datum);
+    }
     final accessKey = Accounts.main.accessKey;
     if (accessKey == null || accessKey.isEmpty) {
       SmartDialog.showToast('请退出账号后重新登录');
@@ -405,6 +413,75 @@ class _EditProfilePageState extends State<EditProfilePage> {
             SmartDialog.showToast(res.data['message']);
           }
         });
+  }
+
+  // Cookie 登录模式：Web 端接口一次提交全部资料字段，未修改项带现值避免被清空
+  Future<void> _updateWeb({
+    required ProfileType type,
+    dynamic datum,
+  }) async {
+    final info = _loadingState.data;
+    final String uname = type == ProfileType.uname
+        ? _textController.text
+        : (info?.name ?? '');
+    final String sign = type == ProfileType.sign
+        ? _textController.text
+        : (info?.sign ?? '');
+    final String sex = type == ProfileType.sex
+        ? (datum is int ? _sex(datum) : datum.toString())
+        : (info?.sex == null ? '' : _sex(info!.sex!));
+    final String birthday = type == ProfileType.birthday
+        ? datum.toString()
+        : (info?.birthday ?? '');
+    final data = <String, String>{
+      'uname': uname,
+      'usersign': sign,
+      'sex': sex,
+      'birthday': birthday,
+      'csrf': Accounts.main.csrf,
+    };
+    try {
+      final res = await Request().post(
+        Api.memberProfileUpdateWeb,
+        data: data,
+        options: Options(
+          contentType: Headers.formUrlEncodedContentType,
+          extra: {'account': Accounts.main},
+        ),
+      );
+      if (res.data['code'] == 0) {
+        if (info != null) {
+          info
+            ..name = uname
+            ..sign = sign
+            ..birthday = birthday;
+          if (type == ProfileType.sex && datum is int) {
+            info.sex = datum;
+          }
+        }
+        if (type == ProfileType.uname) {
+          try {
+            UserInfoData userInfo = Pref.userInfoCache!
+              ..uname = uname;
+            GStorage.userInfo.put('userInfoCache', userInfo);
+          } catch (_) {}
+          try {
+            Get.find<MineController>().userInfo
+              ..value.uname = uname
+              ..refresh();
+          } catch (_) {}
+        }
+        SmartDialog.showToast('修改成功');
+        if (mounted) setState(() {});
+        if (type == ProfileType.uname || type == ProfileType.sign) {
+          Get.back();
+        }
+      } else {
+        SmartDialog.showToast(res.data['message']);
+      }
+    } catch (_) {
+      SmartDialog.showToast('修改失败');
+    }
   }
 
   String _sex(int sex) {

@@ -12,6 +12,14 @@ abstract final class Api {
   static const String feedDislikeCancel =
       '${HttpString.appBaseUrl}/x/feed/dislike/cancel';
 
+  // Web端不感兴趣、取消不感兴趣（Cookie + csrf）
+  static const String feedbackDislike = '/x/web-interface/feedback/dislike';
+  static const String feedbackDislikeCancel =
+      '/x/web-interface/feedback/dislike/cancel';
+
+  // Web端修改个人资料（Cookie + csrf），一次可带 nickname/sign/sex/birthday
+  static const String memberProfileUpdateWeb = '/x/member/web/update';
+
   // 热门视频
   static const String hotList = '/x/web-interface/popular';
 

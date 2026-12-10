@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
+import 'package:PiliPlus/models/model_rec_video_item.dart';
 import 'package:PiliPlus/models/model_video.dart';
 import 'package:PiliPlus/models_new/space/space_archive/item.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
@@ -101,10 +102,16 @@ class VideoPopupMenu extends StatelessWidget {
                     const Icon(MdiIcons.thumbDownOutline, size: 16),
                     () {
                       final rcmd = Accounts.get(.recommend);
-                      if (rcmd.accessKey == null || rcmd.accessKey == "") {
-                        SmartDialog.showToast(
-                          rcmd.isLogin ? '请退出账号后重新登录' : '账号未登录',
-                        );
+                      if (!rcmd.isLogin) {
+                        SmartDialog.showToast('账号未登录');
+                        return;
+                      }
+                      // Cookie 登录没有 access_key，改走 Web 负反馈接口
+                      final useWebFeedback =
+                          rcmd.accessKey == null || rcmd.accessKey!.isEmpty;
+                      if (useWebFeedback &&
+                          videoItem is! BaseRcmdVideoItemModel) {
+                        SmartDialog.showToast('当前视频不支持 Web 反馈');
                         return;
                       }
                       if (videoItem case final RcmdVideoItemAppModel item) {
@@ -119,18 +126,28 @@ class VideoPopupMenu extends StatelessWidget {
                           );
                           return;
                         }
+                        int? selectedReasonId;
                         Widget actionButton(Reason? r, Reason? f) {
                           return SearchText(
                             text: r?.name ?? f?.name ?? '未知',
                             onTap: (_) async {
+                              selectedReasonId = r?.id ?? f?.id;
                               Get.back();
                               SmartDialog.showLoading(msg: '正在提交');
-                              final res = await VideoHttp.feedDislike(
-                                reasonId: r?.id,
-                                feedbackId: f?.id,
-                                id: item.param!,
-                                goto: item.goto!,
-                              );
+                              final res = useWebFeedback
+                                  ? await VideoHttp.feedbackDislike(
+                                      goto: item.goto ?? 'av',
+                                      id: item.param!,
+                                      mid: item.owner.mid ?? 0,
+                                      trackId: item.trackId,
+                                      reasonId: selectedReasonId ?? 1,
+                                    )
+                                  : await VideoHttp.feedDislike(
+                                      reasonId: r?.id,
+                                      feedbackId: f?.id,
+                                      id: item.param!,
+                                      goto: item.goto!,
+                                    );
                               SmartDialog.dismiss();
                               if (res.isSuccess) {
                                 SmartDialog.showToast(
@@ -180,8 +197,16 @@ class VideoPopupMenu extends StatelessWidget {
                                       SmartDialog.showLoading(
                                         msg: '正在提交',
                                       );
-                                      final res =
-                                          await VideoHttp.feedDislikeCancel(
+                                      final res = useWebFeedback
+                                          ? await VideoHttp
+                                              .feedbackDislikeCancel(
+                                            goto: item.goto ?? 'av',
+                                            id: item.param!,
+                                            mid: item.owner.mid ?? 0,
+                                            trackId: item.trackId,
+                                            reasonId: selectedReasonId ?? 1,
+                                          )
+                                          : await VideoHttp.feedDislikeCancel(
                                             id: item.param!,
                                             goto: item.goto!,
                                           );
@@ -202,6 +227,9 @@ class VideoPopupMenu extends StatelessWidget {
                           },
                         );
                       } else {
+                        final webItem = videoItem is BaseRcmdVideoItemModel
+                            ? videoItem
+                            : null;
                         showDialog(
                           context: context,
                           builder: (context) => SimpleDialog(
@@ -218,10 +246,18 @@ class VideoPopupMenu extends StatelessWidget {
                                     onPressed: () async {
                                       Get.back();
                                       SmartDialog.showLoading(msg: '正在提交');
-                                      final res = await VideoHttp.dislikeVideo(
-                                        bvid: videoItem.bvid!,
-                                        type: true,
-                                      );
+                                      final res = useWebFeedback
+                                          ? await VideoHttp.feedbackDislike(
+                                              goto: webItem!.goto ?? 'av',
+                                              id: webItem.aid!,
+                                              mid: videoItem.owner.mid ?? 0,
+                                              trackId: webItem.trackId,
+                                              reasonId: 1,
+                                            )
+                                          : await VideoHttp.dislikeVideo(
+                                              bvid: videoItem.bvid!,
+                                              type: true,
+                                            );
                                       SmartDialog.dismiss();
                                       if (res.isSuccess) {
                                         SmartDialog.showToast('点踩成功');
@@ -239,10 +275,19 @@ class VideoPopupMenu extends StatelessWidget {
                                     onPressed: () async {
                                       Get.back();
                                       SmartDialog.showLoading(msg: '正在提交');
-                                      final res = await VideoHttp.dislikeVideo(
-                                        bvid: videoItem.bvid!,
-                                        type: false,
-                                      );
+                                      final res = useWebFeedback
+                                          ? await VideoHttp
+                                              .feedbackDislikeCancel(
+                                            goto: webItem!.goto ?? 'av',
+                                            id: webItem.aid!,
+                                            mid: videoItem.owner.mid ?? 0,
+                                            trackId: webItem.trackId,
+                                            reasonId: 1,
+                                          )
+                                          : await VideoHttp.dislikeVideo(
+                                              bvid: videoItem.bvid!,
+                                              type: false,
+                                            );
                                       SmartDialog.dismiss();
                                       SmartDialog.showToast(
                                         res.isSuccess ? '取消踩' : res.toString(),

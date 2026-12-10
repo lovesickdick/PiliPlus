@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/text_match.dart';
 import 'package:flutter/painting.dart';
 
 /// 评论区「指定用户头像框」工具。
@@ -44,17 +45,11 @@ abstract final class AvatarFrameUtils {
   static bool matches(String? name) {
     if (!enabled || name == null || name.isEmpty) return false;
     final regExp = _namesRegExp ??= _buildRegExp(names);
-    if (regExp.pattern.isEmpty) return false;
-    return regExp.hasMatch(name);
+    return TextMatch.hasAnyMatch(regExp, name);
   }
 
-  static RegExp _buildRegExp(String input) {
-    final words = input
-        .split(RegExp(r'[\s|]+'))
-        .where((word) => word.isNotEmpty)
-        .map(RegExp.escape);
-    return RegExp(words.join('|'), caseSensitive: false);
-  }
+  static RegExp _buildRegExp(String input) =>
+      TextMatch.buildAnyRegExp(input);
 
   /// 当前头像框图片源：优先自定义文件（存在时），否则内置 asset
   static ImageProvider? get frameProvider {

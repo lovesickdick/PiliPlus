@@ -300,6 +300,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     final res = await VideoHttp.dislikeVideo(
       bvid: bvid,
       type: !hasDislike.value,
+      mid: videoDetail.value.owner?.mid,
     );
     if (res.isSuccess) {
       if (!hasDislike.value) {

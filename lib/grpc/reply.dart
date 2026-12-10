@@ -102,7 +102,7 @@ abstract final class ReplyGrpc {
         _blockReplyAtCount(reply) ||
         _blockAtOnlyReply(reply) ||
         (antiGoodsReply && _needRemoveGoodGrpc(reply)) ||
-        (enableFilter && replyRegExp.hasMatch(reply.content.message));
+        (enableFilter && BanWord.matches(replyRegExp, reply.content.message));
   }
 
   // gRPC 主链路不返回 reply_control.location，这里用 web 接口按 rpid 回填。

@@ -39,6 +39,7 @@ class RcmdVideoItemAppModel extends BaseRcmdVideoItemModel {
 
     param = int.parse(json['param']);
     uri = json['uri'];
+    trackId = json['track_id'] ?? '';
     talkBack = json['talk_back'];
 
     if (goto == 'bangumi') {

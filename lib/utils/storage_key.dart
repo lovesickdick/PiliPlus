@@ -202,7 +202,12 @@ abstract final class SettingBoxKey {
       autoSendMode = 'autoSendMode',
       autoSendTime = 'autoSendTime',
       // 补评检查间隔（秒）
-      autoReportCheckSec = 'autoReportCheckSec';
+      autoReportCheckSec = 'autoReportCheckSec',
+      // 发评辅助：随机表情 + 和谐字
+      replyAddEmoji = 'replyAddEmoji',
+      replyEmojiSchemes = 'replyEmojiSchemes',
+      replyEmojiSchemeActive = 'replyEmojiSchemeActive',
+      replyHarmonyWords = 'replyHarmonyWords';
 
   static const String superChatType = 'superChatType',
       enableFullScreenSC = 'enableFullScreenSC',

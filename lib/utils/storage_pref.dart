@@ -394,6 +394,24 @@ abstract final class Pref {
     return value is num ? value.toInt() : 3;
   }
 
+  /// 人工发评：新增表情复选框默认是否勾选
+  static bool get replyAddEmoji =>
+      _setting.get(SettingBoxKey.replyAddEmoji, defaultValue: false);
+
+  /// 人工发评：表情方案列表。每行一套，格式 `名称=表情1 表情2`。
+  static String get replyEmojiSchemes => _setting.get(
+    SettingBoxKey.replyEmojiSchemes,
+    defaultValue: '默认=[鸭科夫_流汗鸭] [偷笑] [吃瓜] [嗑瓜子] [大笑]',
+  );
+
+  /// 人工发评：当前激活的表情方案名称
+  static String get replyEmojiSchemeActive =>
+      _setting.get(SettingBoxKey.replyEmojiSchemeActive, defaultValue: '默认');
+
+  /// 人工发评：用户自定义同义规则，每行"原词 同义词"
+  static String get replyHarmonyWords =>
+      _setting.get(SettingBoxKey.replyHarmonyWords, defaultValue: '');
+
   /// 总轮数上限，默认 600；0 表示无限
   static int get autoTopLoopCount {
     final value = _setting.get(SettingBoxKey.autoTopLoopCount, defaultValue: 600);
