@@ -98,6 +98,13 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     theme = darkVideoPage ? ThemeUtils.darkTheme : Theme.of(context);
   }
 
+  @override
+  Future<void>? onMention([bool fromClick = false]) {
+    // 输入 '@' 的自动触发不弹 at 列表；仅保留工具栏 @ 按钮主动选人
+    if (!fromClick) return null;
+    return super.onMention(fromClick);
+  }
+
   late final darkVideoPage =
       Get.currentRoute == '/videoV' && Pref.darkVideoPage;
 
@@ -177,52 +184,54 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         color: theme.dividerColor.withValues(alpha: 0.1),
       ),
       Container(
-        height: 52,
-        padding: const EdgeInsets.only(left: 12, right: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            emojiBtn,
-            if (widget.root == 0) ...[
-              const SizedBox(width: 8),
-              ToolbarIconButton(
-                tooltip: '图片',
-                selected: false,
-                icon: widget.canUploadPic
-                    ? const Icon(Icons.image, size: 22)
-                    : const Icon(Icons.image_not_supported, size: 22),
-                onPressed: widget.canUploadPic
-                    ? onPickImageThrottle
-                    : () => SmartDialog.showToast('当前评论区不支持发送图片'),
-              ),
-            ],
-            const SizedBox(width: 8),
-            atBtn,
-            const SizedBox(width: 8),
-            latexBtn,
-            const SizedBox(width: 8),
-            moreBtn,
-            const SizedBox(width: 8),
-            Obx(
-              () => ToolbarIconButton(
-                tooltip: '转到动态',
-                onPressed: _syncToDynamic.toggle,
-                icon: const Icon(
-                  CustomIcons.repeat_rounded_rotate_90,
-                  size: 22,
-                ),
-                selected: _syncToDynamic.value,
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  emojiBtn,
+                  if (widget.root == 0)
+                    ToolbarIconButton(
+                      tooltip: '图片',
+                      selected: false,
+                      icon: widget.canUploadPic
+                          ? const Icon(Icons.image, size: 22)
+                          : const Icon(Icons.image_not_supported, size: 22),
+                      onPressed: widget.canUploadPic
+                          ? onPickImageThrottle
+                          : () => SmartDialog.showToast('当前评论区不支持发送图片'),
+                    ),
+                  atBtn,
+                  latexBtn,
+                  moreBtn,
+                  Obx(
+                    () => ToolbarIconButton(
+                      tooltip: '转到动态',
+                      onPressed: _syncToDynamic.toggle,
+                      icon: const Icon(
+                        CustomIcons.repeat_rounded_rotate_90,
+                        size: 22,
+                      ),
+                      selected: _syncToDynamic.value,
+                    ),
+                  ),
+                  Obx(
+                    () => ToolbarIconButton(
+                      tooltip: '新增表情',
+                      onPressed: _addEmoji.toggle,
+                      icon: const Icon(Icons.emoji_emotions_outlined, size: 22),
+                      selected: _addEmoji.value,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 8),
-            Obx(
-              () => ToolbarIconButton(
-                tooltip: '新增表情',
-                onPressed: _addEmoji.toggle,
-                icon: const Icon(Icons.emoji_emotions_outlined, size: 22),
-                selected: _addEmoji.value,
-              ),
-            ),
-            const Spacer(),
             Obx(
               () => FilledButton.tonal(
                 onPressed: enablePublish.value ? onPublishThrottle : null,

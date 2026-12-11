@@ -1009,9 +1009,10 @@ String _activeEmojiSchemeSubtitle() => '当前：${Pref.replyEmojiSchemeActive}'
 
 String _harmonyWordsSubtitle() {
   final custom = CommentTextProcessor.parseHarmonyRules(Pref.replyHarmonyWords);
-  return custom.isEmpty
-      ? '内置 ${CommentTextProcessor.builtinHarmony.length} 组，点击添加自定义'
-      : '内置 ${CommentTextProcessor.builtinHarmony.length} 组 + 自定义 ${custom.length} 组';
+  final builtin = CommentTextProcessor.builtinHarmony;
+  final preview = builtin.take(5).map((e) => '${e.$1}→${e.$2}').join(' ');
+  final customPart = custom.isEmpty ? '' : ' + 自定义${custom.length}组';
+  return '内置${builtin.length}组：$preview$customPart';
 }
 
 Future<void> _showEmojiSchemesDialog(
@@ -1111,10 +1112,25 @@ Future<void> _showHarmonyWordsDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '每行一组「原词 同义词」，空格分隔。内置表始终生效，自定义规则优先于内置。'
-              '例：脑子 恼子',
+              '内置规则始终生效，自定义规则优先于内置。'
+              '下方完整列出内置规则；自定义区每行一组「原词 同义词」，空格分隔。',
             ),
             const SizedBox(height: 12),
+            Text(
+              '内置规则（${CommentTextProcessor.builtinHarmony.length} 组）',
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              CommentTextProcessor.builtinHarmonyText,
+              style: const TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              '自定义规则（追加或覆盖内置）',
+              style: TextStyle(fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: 8),
             TextField(
               autofocus: true,
               controller: controller,

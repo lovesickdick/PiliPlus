@@ -5,23 +5,73 @@ import 'dart:math';
 /// - 随机表情：每 1~2 句挑一个位置插入；用户已自带表情的段落跳过；
 ///   处理完若整体末尾没有表情则补一个。
 abstract final class CommentTextProcessor {
-  /// 内置默认同义表（含用户给的基础五组并扩充常见敏感字）。
+  /// 内置默认同义表。
+  /// 前五组为用户明确指定的基础规则，其后为扩充的常见敏感字/词替换。
+  /// 所有替换均为全局无差别替换，用户已接受同音误伤。
   static const List<(String, String)> builtinHarmony = [
+    // 用户明确指定的基础五组
     ('脑子', '恼子'),
     ('傻', '刹'),
     ('逼', '毖'),
     ('死', '巳'),
     ('蠢', '醇'),
-    ('妈', '吗'),
-    ('屌', '雕'),
+
+    // 扩充：脏话/粗口类
+    ('傻逼', '刹毖'),
+    ('煞笔', '刹毖'),
+    ('沙雕', '沙凋'),
+    ('傻叉', '刹叉'),
+    ('沙比', '沙毖'),
+    ('二逼', '二毖'),
+    ('装逼', '装毖'),
+    ('牛逼', '牛毖'),
+    ('逼格', '毖格'),
     ('尼玛', '泥马'),
     ('草泥马', '草泥吗'),
+    ('妈的', '吗的'),
+    ('他妈', '他吗'),
+    ('你妈', '你吗'),
+    ('妈卖批', '吗卖毖'),
+    ('卖批', '卖毖'),
+    ('屌丝', '雕丝'),
+    ('吊丝', '雕丝'),
+    ('屌', '雕'),
+    ('鸡巴', '鸡八'),
+    ('几把', '几八'),
+    ('妈', '吗'),
+    ('草', '曹'),
+    ('操', '钞'),
+    ('操你', '钞你'),
+
+    // 扩充：贬损/愚笨类
     ('垃圾', '拉机'),
     ('废物', '废舞'),
+    ('废柴', '废材'),
     ('智障', '知章'),
+    ('弱智', '弱知'),
+    ('脑残', '恼残'),
     ('白痴', '白吃'),
+    ('呆逼', '呆毖'),
+    ('蠢货', '醇货'),
+    ('蠢材', '醇材'),
+    ('笨蛋', '笨旦'),
+    ('贱人', '建人'),
+    ('贱货', '建货'),
+    ('贱', '建'),
+
+    // 扩充：死亡/厌恶/侮辱类
+    ('滚蛋', '棍蛋'),
     ('滚', '棍'),
-    ('操', '钞'),
+    ('去死', '去巳'),
+    ('找死', '找巳'),
+    ('该死', '该巳'),
+    ('作死', '作巳'),
+    ('死鬼', '巳鬼'),
+    ('恶心', '饿心'),
+    ('恶心的', '饿心的'),
+    ('臭婊', '臭表'),
+    ('婊子', '表子'),
+    ('烂货', '烂和'),
   ];
 
   /// 句末标点（中英文），用于切分"一段话"。
@@ -32,6 +82,12 @@ abstract final class CommentTextProcessor {
 
   /// 文本末尾是否为表情标记。
   static final RegExp _emojiAtEnd = RegExp(r'\[[^\[\]]+\]$');
+
+  /// 段尾标点：在句末标点基础上补充半角句号等常见收尾符号。
+  /// 刻意不包含 ']'，避免把表情标记自身的结束括号误当作标点剥掉。
+  static final RegExp _trailingPunct = RegExp(
+    r'[。！？!?；;，,、.…~～”’）)】》」』]',
+  );
 
   static final Random _rnd = Random();
 
@@ -55,23 +111,40 @@ abstract final class CommentTextProcessor {
         .toList();
   }
 
-  /// 合成后的同义规则：内置 + 自定义，按原词长度降序，长词优先。
+  /// 内置规则的可展示文本，供设置页完整展示。
+  static String get builtinHarmonyText =>
+      builtinHarmony.map((e) => '${e.$1} ${e.$2}').join('\n');
+
+  /// 合成后的同义规则：自定义优先于内置，再按原词长度降序保证长词优先。
   static List<(String, String)> mergedRules(String customRules) {
-    final rules = <(String, String)>[
-      ...parseHarmonyRules(customRules),
-      ...builtinHarmony,
-    ]..sort((a, b) => b.$1.length.compareTo(a.$1.length));
-    return rules;
+    final custom = parseHarmonyRules(customRules);
+    final rules = <(String, String, int)>[
+      for (final e in custom) (e.$1, e.$2, 0),
+      for (final e in builtinHarmony) (e.$1, e.$2, 1),
+    ]..sort((a, b) {
+      final byLength = b.$1.length.compareTo(a.$1.length);
+      if (byLength != 0) return byLength;
+      return a.$3.compareTo(b.$3); // 自定义(0) 优先于内置(1)
+    });
+    return rules.map((e) => (e.$1, e.$2)).toList(growable: false);
   }
 
   /// 和谐字替换（公开给"未勾选表情但仍需和谐字"的场景）。
+  /// 使用一次扫描的正则 alternation：长词分支在前，避免长词替换结果
+  /// 被后续短词二次破坏（例如「草泥马」被再次替换成「曹泥吗」）。
   static String applyHarmony(String raw, {required String customRules}) {
     if (raw.isEmpty) return raw;
-    var result = raw;
-    for (final (from, to) in mergedRules(customRules)) {
-      if (from.isNotEmpty) result = result.replaceAll(from, to);
+    final rules = mergedRules(customRules);
+    if (rules.isEmpty) return raw;
+    final replacements = <String, String>{};
+    for (final e in rules) {
+      replacements.putIfAbsent(e.$1, () => e.$2);
     }
-    return result;
+    final pattern = RegExp(rules.map((e) => RegExp.escape(e.$1)).join('|'));
+    return raw.replaceAllMapped(
+      pattern,
+      (match) => replacements[match.group(0)] ?? match.group(0)!,
+    );
   }
 
   /// 取激活方案的候选表情列表。
@@ -167,7 +240,7 @@ abstract final class CommentTextProcessor {
   /// 去掉段尾连续标点，得到正文。
   static String _coreOf(String segment) {
     int end = segment.length;
-    while (end > 0 && _sentenceEnd.hasMatch(segment[end - 1])) {
+    while (end > 0 && _trailingPunct.hasMatch(segment[end - 1])) {
       end--;
     }
     return segment.substring(0, end);
@@ -176,7 +249,7 @@ abstract final class CommentTextProcessor {
   /// 取字符串末尾连续标点。
   static String _trailingPunctuations(String text) {
     int start = text.length;
-    while (start > 0 && _sentenceEnd.hasMatch(text[start - 1])) {
+    while (start > 0 && _trailingPunct.hasMatch(text[start - 1])) {
       start--;
     }
     return text.substring(start);
