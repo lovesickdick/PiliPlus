@@ -412,6 +412,10 @@ abstract final class Pref {
   static String get replyHarmonyWords =>
       _setting.get(SettingBoxKey.replyHarmonyWords, defaultValue: '');
 
+  /// 人工发评：仅在回复评论时触发和谐字替换，默认关（勾选后主评论不替换）
+  static bool get replyHarmonyOnlyOnReply =>
+      _setting.get(SettingBoxKey.replyHarmonyOnlyOnReply, defaultValue: false);
+
   /// 总轮数上限，默认 600；0 表示无限
   static int get autoTopLoopCount {
     final value = _setting.get(SettingBoxKey.autoTopLoopCount, defaultValue: 600);

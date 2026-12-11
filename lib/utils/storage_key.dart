@@ -207,7 +207,8 @@ abstract final class SettingBoxKey {
       replyAddEmoji = 'replyAddEmoji',
       replyEmojiSchemes = 'replyEmojiSchemes',
       replyEmojiSchemeActive = 'replyEmojiSchemeActive',
-      replyHarmonyWords = 'replyHarmonyWords';
+      replyHarmonyWords = 'replyHarmonyWords',
+      replyHarmonyOnlyOnReply = 'replyHarmonyOnlyOnReply';
 
   static const String superChatType = 'superChatType',
       enableFullScreenSC = 'enableFullScreenSC',

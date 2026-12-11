@@ -74,9 +74,12 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   final RxBool _addEmoji = Pref.replyAddEmoji.obs;
 
   /// 发送文本 = 和谐字替换 + 随机表情；未勾选新增表情时只做和谐字替换。
+  /// 勾选「仅在回复评论时触发替换」后，主评论（parent == 0）不做替换。
   String _processMessage(String raw) {
     final custom = Pref.replyHarmonyWords;
-    final harmony = CommentTextProcessor.applyHarmony(raw, customRules: custom);
+    final harmony = Pref.replyHarmonyOnlyOnReply && widget.parent == 0
+        ? raw
+        : CommentTextProcessor.applyHarmony(raw, customRules: custom);
     if (!_addEmoji.value) return harmony;
     final emojis = CommentTextProcessor.emojisOfActiveScheme(
       Pref.replyEmojiSchemes,

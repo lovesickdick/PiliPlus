@@ -1100,49 +1100,63 @@ Future<void> _showHarmonyWordsDialog(
   VoidCallback setState,
 ) async {
   String raw = Pref.replyHarmonyWords;
+  bool onlyOnReply = Pref.replyHarmonyOnlyOnReply;
   final controller = TextEditingController(text: raw);
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       constraints: Style.dialogFixedConstraints,
       title: const Text('和谐字同义替换'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '内置规则始终生效，自定义规则优先于内置。'
-              '下方完整列出内置规则；自定义区每行一组「原词 同义词」，空格分隔。',
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '内置规则（${CommentTextProcessor.builtinHarmony.length} 组）',
-              style: const TextStyle(fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              CommentTextProcessor.builtinHarmonyText,
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              '自定义规则（追加或覆盖内置）',
-              style: TextStyle(fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              autofocus: true,
-              controller: controller,
-              minLines: 5,
-              maxLines: 12,
-              onChanged: (value) => raw = value,
-              decoration: const InputDecoration(
-                hintText: '脑子 恼子\n傻 刹',
-                border: OutlineInputBorder(),
+      content: StatefulBuilder(
+        builder: (context, setDialogState) => SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '自定义规则优先于内置；勾选下方选项后，替换仅在回复评论时生效。'
+                '内置规则完整列出；自定义区每行一组「原词 同义词」，空格分隔。',
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Checkbox(
+                    value: onlyOnReply,
+                    onChanged: (value) =>
+                        setDialogState(() => onlyOnReply = value ?? false),
+                  ),
+                  const Expanded(child: Text('仅在回复评论时触发替换')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '内置规则（${CommentTextProcessor.builtinHarmony.length} 组）',
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                CommentTextProcessor.builtinHarmonyText,
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '自定义规则（追加或覆盖内置）',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                autofocus: true,
+                controller: controller,
+                minLines: 5,
+                maxLines: 12,
+                onChanged: (value) => raw = value,
+                decoration: const InputDecoration(
+                  hintText: '脑子 恼子\n傻 刹',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -1151,6 +1165,10 @@ Future<void> _showHarmonyWordsDialog(
           onPressed: () {
             Get.back();
             GStorage.setting.put(SettingBoxKey.replyHarmonyWords, raw);
+            GStorage.setting.put(
+              SettingBoxKey.replyHarmonyOnlyOnReply,
+              onlyOnReply,
+            );
             setState();
             SmartDialog.showToast('已保存');
           },
