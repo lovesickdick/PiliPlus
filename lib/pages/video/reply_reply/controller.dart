@@ -135,7 +135,11 @@ class VideoReplyReplyController extends ReplyController
   @pragma('vm:notify-debugger-on-exception')
   void jumpToItem(int index) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      colorAnimController.forward(from: 0);
+      colorAnimController.forward(from: 0).whenComplete(() {
+        if (this.index.value == index) {
+          this.index.value = null;
+        }
+      });
       try {
         // ignore: invalid_use_of_visible_for_testing_member
         final offset = listController.getOffsetToReveal(index, 0.25);

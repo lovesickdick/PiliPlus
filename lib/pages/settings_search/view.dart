@@ -34,6 +34,7 @@ class _SettingsSearchPageState
     ...extraSettings,
     ...dmSettings,
     ...replySettings,
+    ...autoReplySettings,
     ...dynSettings,
     ...privacySettings,
     ...recommendSettings,

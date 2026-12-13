@@ -300,6 +300,11 @@ abstract final class SettingBoxKey {
       saveReply = 'saveReply',
       appFont = 'appFont',
       foldDepth = 'foldDepth';
+
+  // 自动回复机器人（语料包 / 分支规则 / 总开关）
+  static const String autoReplyBotCorpus = 'autoReplyBotCorpus',
+      autoReplyBotRules = 'autoReplyBotRules',
+      autoReplyBotEnabled = 'autoReplyBotEnabled';
 }
 
 abstract final class LocalCacheKey {

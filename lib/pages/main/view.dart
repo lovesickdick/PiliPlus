@@ -171,6 +171,8 @@ class _MainAppState extends PopScopeState<MainApp>
         bottomNav = Obx(
           () => NavigationBar(
             maintainBottomViewPadding: true,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+            height: 40,
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
             destinations: _mainController.navigationBars

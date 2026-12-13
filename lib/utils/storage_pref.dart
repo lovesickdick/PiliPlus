@@ -283,8 +283,10 @@ abstract final class Pref {
     return CDNService.backupUrl;
   }
 
-  static String get commentWallpaper =>
-      _setting.get(SettingBoxKey.commentWallpaper, defaultValue: '');
+  static String get commentWallpaper => _setting.get(
+        SettingBoxKey.commentWallpaper,
+        defaultValue: r'E:\ab\programme\PiliPlus\bg.jpg',
+      );
 
   static String get banWordForRecommend =>
       _setting.get(SettingBoxKey.banWordForRecommend, defaultValue: '');
@@ -308,13 +310,15 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.avatarFrameNames, defaultValue: '');
 
   /// 自定义头像框路径，为空表示使用内置
-  static String get avatarFramePath =>
-      _setting.get(SettingBoxKey.avatarFramePath, defaultValue: '');
+  static String get avatarFramePath => _setting.get(
+        SettingBoxKey.avatarFramePath,
+        defaultValue: r'E:\ab\programme\PiliPlus\20261209-094640.png',
+      );
 
-  /// 头像框缩放修正系数，1.0 为默认
+  /// 头像框缩放修正系数，0.9 为默认
   static double get avatarFrameScale {
-    final value = _setting.get(SettingBoxKey.avatarFrameScale, defaultValue: 1.0);
-    return value is num ? value.toDouble() : 1.0;
+    final value = _setting.get(SettingBoxKey.avatarFrameScale, defaultValue: 0.9);
+    return value is num ? value.toDouble() : 0.9;
   }
 
   /// 头像框用户昵称白框宽度，默认 3px
@@ -412,7 +416,7 @@ abstract final class Pref {
   static String get replyHarmonyWords =>
       _setting.get(SettingBoxKey.replyHarmonyWords, defaultValue: '');
 
-  /// 人工发评：仅在回复评论时触发和谐字替换，默认关（勾选后主评论不替换）
+  /// 人工发评：勾选后，自动替换在"回复"时触发；默认关
   static bool get replyHarmonyOnlyOnReply =>
       _setting.get(SettingBoxKey.replyHarmonyOnlyOnReply, defaultValue: false);
 

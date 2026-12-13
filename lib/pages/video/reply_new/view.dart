@@ -27,6 +27,8 @@ import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/latex_to_unicode.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -74,12 +76,11 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   final RxBool _addEmoji = Pref.replyAddEmoji.obs;
 
   /// 发送文本 = 和谐字替换 + 随机表情；未勾选新增表情时只做和谐字替换。
-  /// 勾选「仅在回复评论时触发替换」后，主评论（parent == 0）不做替换。
+  /// 勾选「在回复时才触发自动替换」后，自动替换在"回复"时触发。
   String _processMessage(String raw) {
     final custom = Pref.replyHarmonyWords;
-    final harmony = Pref.replyHarmonyOnlyOnReply && widget.parent == 0
-        ? raw
-        : CommentTextProcessor.applyHarmony(raw, customRules: custom);
+    // 勾选后：自动替换在"回复"时触发；未勾选走原行为
+    final harmony = CommentTextProcessor.applyHarmony(raw, customRules: custom);
     if (!_addEmoji.value) return harmony;
     final emojis = CommentTextProcessor.emojisOfActiveScheme(
       Pref.replyEmojiSchemes,
@@ -226,7 +227,13 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
                   Obx(
                     () => ToolbarIconButton(
                       tooltip: '新增表情',
-                      onPressed: _addEmoji.toggle,
+                      onPressed: () async {
+                        _addEmoji.toggle();
+                        await GStorage.setting.put(
+                          SettingBoxKey.replyAddEmoji,
+                          _addEmoji.value,
+                        );
+                      },
                       icon: const Icon(Icons.emoji_emotions_outlined, size: 22),
                       selected: _addEmoji.value,
                     ),

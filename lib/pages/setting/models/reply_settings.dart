@@ -172,6 +172,10 @@ List<SettingsModel> get replySettings => [
         .put(SettingBoxKey.reply2SortType, value.index)
         .whenComplete(setState),
   ),
+];
+
+/// 自动发评论相关设置，归属外层独立的「自动评论」菜单
+List<SettingsModel> get autoReplySettings => [
   const SwitchModel(
     title: '刷置顶自动',
     subtitle: '评论区定时抢前排，需在评论区点按钮启动',
@@ -687,7 +691,7 @@ void _showAutoTopDialog(BuildContext context, VoidCallback setState) {
 String _avatarFrameSubtitle() {
   final names = Pref.avatarFrameNames;
   final namePart = names.isEmpty ? '未指定用户' : names;
-  final scalePart = Pref.avatarFrameScale == 1.0
+  final scalePart = Pref.avatarFrameScale == 0.9
       ? '默认缩放'
       : '缩放${Pref.avatarFrameScale.toStringAsFixed(2)}x';
   final imagePart = Pref.avatarFramePath.isEmpty
@@ -730,7 +734,7 @@ void _showAvatarFrameDialog(BuildContext context, VoidCallback setState) {
               onChanged: (value) => names = value,
             ),
             const SizedBox(height: 16),
-            const Text('缩放修正（1.0 为默认，越大头像框越大）'),
+            const Text('缩放修正（0.9 为默认，越大头像框越大）'),
             const SizedBox(height: 8),
             TextField(
               controller: scaleController,
@@ -828,12 +832,12 @@ void _showAvatarFrameDialog(BuildContext context, VoidCallback setState) {
         ),
         TextButton(
           onPressed: () {
-            final scale = double.tryParse(scaleStr) ?? 1.0;
+            final scale = double.tryParse(scaleStr) ?? 0.9;
             final border = double.tryParse(borderStr) ?? 3.0;
             GStorage.setting.put(SettingBoxKey.avatarFrameNames, names);
             GStorage.setting.put(
               SettingBoxKey.avatarFrameScale,
-              scale <= 0 ? 1.0 : scale,
+              scale <= 0 ? 0.9 : scale,
             );
             GStorage.setting.put(
               SettingBoxKey.avatarFrameBorderWidth,
@@ -1114,7 +1118,7 @@ Future<void> _showHarmonyWordsDialog(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                '自定义规则优先于内置；勾选下方选项后，替换仅在回复评论时生效。'
+                '自定义规则优先于内置；勾选下方选项后，自动替换在"回复"时触发。'
                 '内置规则完整列出；自定义区每行一组「原词 同义词」，空格分隔。',
               ),
               const SizedBox(height: 8),
@@ -1125,7 +1129,7 @@ Future<void> _showHarmonyWordsDialog(
                     onChanged: (value) =>
                         setDialogState(() => onlyOnReply = value ?? false),
                   ),
-                  const Expanded(child: Text('仅在回复评论时触发替换')),
+                  const Expanded(child: Text('在回复时才触发自动替换')),
                 ],
               ),
               const SizedBox(height: 12),

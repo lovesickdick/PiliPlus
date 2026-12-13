@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/about/view.dart';
+import 'package:PiliPlus/pages/auto_reply_bot/auto_reply_bot_page.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
@@ -74,6 +75,11 @@ class _SettingPageState extends State<SettingPage> {
       icon: Icon(Icons.comment_outlined),
     ),
     _SettingsModel(
+      type: .autoReplySetting,
+      subtitle: '刷置顶、竞评、定时循环、表情与替换',
+      icon: Icon(Icons.schedule_outlined),
+    ),
+    _SettingsModel(
       type: .dynSetting,
       subtitle: '过滤、屏蔽、默认展示等',
       icon: Icon(CustomIcons.motion_photos_on_outlined),
@@ -91,6 +97,11 @@ class _SettingPageState extends State<SettingPage> {
     _SettingsModel(
       type: .webdavSetting,
       icon: Icon(MdiIcons.databaseCogOutline),
+    ),
+    _SettingsModel(
+      type: .autoReplyBotSetting,
+      subtitle: '处理流水线模拟测试、语料包、分支规则',
+      icon: Icon(Icons.smart_toy_outlined),
     ),
     _SettingsModel(
       type: .about,
@@ -131,6 +142,9 @@ class _SettingPageState extends State<SettingPage> {
                       .webdavSetting => const WebDavSettingPage(
                         showAppBar: false,
                       ),
+                      .autoReplyBotSetting => const AutoReplyBotPage(
+                        showAppBar: false,
+                      ),
                       .about => const AboutPage(showAppBar: false),
                       _ => CommonSetting(settingType: _type, showAppBar: false),
                     },
@@ -152,6 +166,7 @@ class _SettingPageState extends State<SettingPage> {
       Get.to(
         () => switch (type) {
           .webdavSetting => const WebDavSettingPage(),
+          .autoReplyBotSetting => const AutoReplyBotPage(),
           .about => const AboutPage(),
           _ => CommonSetting(settingType: type),
         },
