@@ -485,7 +485,8 @@ class ReplyItemGrpc extends StatelessWidget {
               checkFailed: passed == false,
             );
 
-      if (!PlatformUtils.isMobile || Pref.commentWallpaper.isEmpty) {
+      // 移动端始终有评论区壁纸（未自定义时用内置默认壁纸），文字需加阴影保证可读性
+      if (!PlatformUtils.isMobile) {
         return child;
       }
       return DefaultTextStyle(

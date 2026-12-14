@@ -58,7 +58,7 @@ List<SettingsModel> get styleSettings => [
       title: '评论区壁纸',
       getSubtitle: () {
         final value = Pref.commentWallpaper;
-        return value.isEmpty ? '点击选择图片（仅评论区生效）' : path.basename(value);
+        return value.isEmpty ? '默认壁纸（点击可更换，仅评论区生效）' : path.basename(value);
       },
       leading: const Icon(Icons.wallpaper_outlined),
       onTap: (context, setState) async {
@@ -84,7 +84,7 @@ List<SettingsModel> get styleSettings => [
         if (!action) {
           await GStorage.setting.delete(SettingBoxKey.commentWallpaper);
           setState();
-          SmartDialog.showToast('已清除壁纸');
+          SmartDialog.showToast('已恢复默认壁纸');
           return;
         }
         try {

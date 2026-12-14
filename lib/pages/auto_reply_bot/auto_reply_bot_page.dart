@@ -4,15 +4,16 @@
 // 复读检测 / 出站净化 / 发送+举报 / 第二条 AI 回复通道 / 空闲状态机；
 // 覆写路由名：短评论 / 超短评论 / 纯数字 / 重复消息。
 
+import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/models/auto_reply_bot/auto_reply_bot_models.dart';
 import 'package:PiliPlus/services/auto_reply_bot/auto_reply_bot_engine.dart';
 import 'package:PiliPlus/services/auto_reply_bot/auto_reply_bot_repository.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart' hide ListTile;
 
 class AutoReplyBotPage extends StatefulWidget {
   const AutoReplyBotPage({super.key, this.showAppBar = true});
@@ -53,6 +54,8 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
   final _inputCtr = TextEditingController();
   final BotSimState _simState = BotSimState();
   final List<BotRunResult> _runs = [];
+  // 模拟测试页滚动控制：运行后自动滚到最新结果
+  final _simScrollCtr = ScrollController();
 
   @override
   void initState() {
@@ -63,6 +66,7 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
   @override
   void dispose() {
     _inputCtr.dispose();
+    _simScrollCtr.dispose();
     super.dispose();
   }
 
@@ -107,77 +111,91 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
       if (_runs.length > 5) _runs.removeLast();
     });
     FocusManager.instance.primaryFocus?.unfocus();
+    // 滚动到底部，让最新结果进入视口
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_simScrollCtr.hasClients) {
+        _simScrollCtr.animateTo(
+          _simScrollCtr.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   Widget _buildSimTab(ThemeData theme) {
-    return Column(
+    // 与 webdav 等表单页同构：单 ListView（项目验证过的嵌入布局形态）
+    return ListView(
+      controller: _simScrollCtr,
+      padding: EdgeInsets.fromLTRB(
+        12,
+        12,
+        12,
+        12 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            children: [
-              _buildEnabledCard(theme),
-              const SizedBox(height: 12),
-              _buildPipelineCard(theme),
-              const SizedBox(height: 12),
-              _buildSimStateCard(theme),
-              const SizedBox(height: 12),
-              if (_runs.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Center(
-                    child: Text(
-                      '在下方输入模拟评论文本，点「模拟回复」走一遍处理流水线',
-                      style: TextStyle(color: theme.colorScheme.outline),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              else
-                ..._runs.map((r) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildRunCard(theme, r),
-                    )),
-            ],
-          ),
-        ),
-        // ===== 底部模拟输入 =====
-        Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(
-              top: BorderSide(
-                color: theme.colorScheme.outline.withValues(alpha: 0.15),
+        _buildEnabledCard(theme),
+        const SizedBox(height: 12),
+        _buildPipelineCard(theme),
+        const SizedBox(height: 12),
+        _buildSimStateCard(theme),
+        const SizedBox(height: 12),
+        _buildInputCard(theme),
+        const SizedBox(height: 12),
+        if (_runs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: Text(
+                '在上方输入模拟评论文本，点「模拟回复」走一遍处理流水线',
+                style: TextStyle(color: theme.colorScheme.outline),
+                textAlign: TextAlign.center,
               ),
             ),
-          ),
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _inputCtr,
-                  minLines: 1,
-                  maxLines: 3,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _runSimulate(),
-                  decoration: const InputDecoration(
-                    hintText: '输入模拟评论文本',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
+          )
+        else
+          ..._runs.map((r) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _buildRunCard(theme, r),
+              )),
+      ],
+    );
+  }
+
+  /// 模拟输入卡片（列表内，键盘由 ViewInsetsSafeArea 处理）
+  Widget _buildInputCard(ThemeData theme) {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('模拟输入', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _inputCtr,
+              minLines: 2,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _runSimulate(),
+              decoration: const InputDecoration(
+                hintText: '输入模拟评论文本',
+                border: OutlineInputBorder(),
               ),
-              const SizedBox(width: 8),
-              FilledButton.icon(
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
                 onPressed: _runSimulate,
                 icon: const Icon(Icons.play_arrow, size: 18),
                 label: const Text('模拟回复'),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -290,13 +308,16 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 200,
+          // 弹性宽度：标签可换行，避免系统字体放大后溢出
+          Expanded(
+            flex: 2,
             child: Text(label,
                 style: TextStyle(
                     fontSize: 12, color: theme.colorScheme.outline)),
           ),
+          const SizedBox(width: 8),
           Expanded(
+            flex: 3,
             child: Text(value, style: theme.textTheme.bodySmall),
           ),
         ],
@@ -434,13 +455,16 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 88,
+          // 弹性宽度：标签可换行，避免系统字体放大后溢出
+          Expanded(
+            flex: 2,
             child: Text(label,
                 style: TextStyle(
                     fontSize: 12, color: theme.colorScheme.outline)),
           ),
+          const SizedBox(width: 8),
           Expanded(
+            flex: 3,
             child: Text(value, style: theme.textTheme.bodySmall),
           ),
         ],
@@ -636,23 +660,21 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
                     return ListTile(
                       dense: true,
                       title: Text(s, style: const TextStyle(fontSize: 13)),
-                      trailing: SizedBox(
-                        width: 88,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            IconButton(
-                              tooltip: '编辑',
-                              icon: const Icon(Icons.edit_outlined, size: 18),
-                              onPressed: () => _editSentence(pack, i),
-                            ),
-                            IconButton(
-                              tooltip: '删除',
-                              icon: const Icon(Icons.delete_outline, size: 18),
-                              onPressed: () => _confirmDeleteSentence(pack, i),
-                            ),
-                          ],
-                        ),
+                      // 自适应宽度：不定宽容器，避免溢出条纹
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '编辑',
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            onPressed: () => _editSentence(pack, i),
+                          ),
+                          IconButton(
+                            tooltip: '删除',
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: () => _confirmDeleteSentence(pack, i),
+                          ),
+                        ],
                       ),
                     );
                   }),
@@ -821,6 +843,36 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
     );
   }
 
+  /// 选择命中的回复包（二级弹层，showModalBottomSheet 为项目验证模式）
+  Future<String?> _pickTargetPack(
+    List<MapEntry<String, String>> targets,
+    String current,
+  ) {
+    return showModalBottomSheet<String>(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            children: [
+              for (final e in targets)
+                ListTile(
+                  dense: true,
+                  title: Text(e.value, overflow: TextOverflow.ellipsis),
+                  trailing: e.key == current
+                      ? Icon(Icons.check,
+                          size: 20, color: Theme.of(context).colorScheme.primary)
+                      : null,
+                  onTap: () => Get.back(result: e.key),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _editRule(BotRule? rule) async {
     final isNew = rule == null;
     final nameCtr = TextEditingController(text: rule?.name ?? '');
@@ -877,22 +929,53 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: target,
-                      decoration: const InputDecoration(
-                        labelText: '命中的回复包',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: targets
-                          .map((e) => DropdownMenuItem<String>(
-                                value: e.key,
-                                child: Text(e.value,
-                                    overflow: TextOverflow.ellipsis),
-                              ))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setSheetState(() => target = v);
+                    // 命中的回复包选择：点击字段弹出二级选择列表
+                    // （showModalBottomSheet 为项目验证模式，替代 DropdownButtonFormField）
+                    InkWell(
+                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+                      onTap: () async {
+                        final picked = await _pickTargetPack(targets, target);
+                        if (picked != null) {
+                          setSheetState(() => target = picked);
+                        }
                       },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 14),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outline,
+                          ),
+                          borderRadius:
+                              const BorderRadius.all(Radius.circular(8)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('命中的回复包',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .outline)),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _packById(target)?.label ?? target,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.expand_more,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.outline),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     SwitchListTile(
@@ -999,34 +1082,51 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
         child: Column(
           children: [
             // 页签（页名与底栏同串：模拟测试 / 语料包 / 分支规则）
+            // 自绘三段页签：仅用基础组件，避免冷门组件在项目主题下渲染异常
             Padding(
               padding: EdgeInsets.fromLTRB(12, 8, 12, showAppBar ? 0 : 8),
-              child: SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment<int>(
-                      value: 0,
-                      label: Text('模拟测试'),
-                      icon: Icon(Icons.bolt_outlined, size: 16),
+              child: Row(
+                children: List.generate(3, (i) {
+                  const titles = ['模拟测试', '语料包', '分支规则'];
+                  final selected = _tab == i;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                      child: Material(
+                        color: selected
+                            ? theme.colorScheme.primaryContainer
+                            : theme.colorScheme.onInverseSurface,
+                        borderRadius:
+                            const BorderRadius.all(Radius.circular(8)),
+                        child: InkWell(
+                          borderRadius:
+                              const BorderRadius.all(Radius.circular(8)),
+                          onTap: () => setState(() {
+                            _tab = i;
+                            if (_tab != 1) _packDetailId = null;
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Center(
+                              child: Text(
+                                titles[i],
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: selected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  color: selected
+                                      ? theme.colorScheme.onPrimaryContainer
+                                      : theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                    ButtonSegment<int>(
-                      value: 1,
-                      label: Text('语料包'),
-                      icon: Icon(Icons.inventory_2_outlined, size: 16),
-                    ),
-                    ButtonSegment<int>(
-                      value: 2,
-                      label: Text('分支规则'),
-                      icon: Icon(Icons.rule_outlined, size: 16),
-                    ),
-                  ],
-                  selected: {_tab},
-                  onSelectionChanged: (s) => setState(() {
-                    _tab = s.first;
-                    if (_tab != 1) _packDetailId = null;
-                  }),
-                ),
+                  );
+                }),
               ),
             ),
             Expanded(

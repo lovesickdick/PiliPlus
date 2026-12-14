@@ -283,9 +283,10 @@ abstract final class Pref {
     return CDNService.backupUrl;
   }
 
+  /// 评论区壁纸路径，为空表示使用内置默认壁纸（assets/images/bg.jpg）
   static String get commentWallpaper => _setting.get(
         SettingBoxKey.commentWallpaper,
-        defaultValue: r'E:\ab\programme\PiliPlus\bg.jpg',
+        defaultValue: '',
       );
 
   static String get banWordForRecommend =>
