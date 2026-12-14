@@ -5,7 +5,7 @@ import 'dart:math' show max;
 import 'package:PiliPlus/common/widgets/button/toolbar_icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart'
-    show RichTextType, RichTextEditingDeltaReplacement;
+    show RichTextItem, RichTextType, RichTextEditingDeltaReplacement;
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
@@ -535,6 +535,10 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     SmartDialog.showLoading(msg: '正在改写…');
     try {
       final result = await AiPolish.polish(current);
+      if (!mounted) {
+        SmartDialog.dismiss();
+        return;
+      }
       // 整体替换正文：items 与 value 同步，避免 rawText 与富文本项脱节
       editController.items
         ..clear()

@@ -34,14 +34,23 @@ abstract final class AiPolish {
         headers: {
           'Authorization': 'Bearer ${Pref.aiApiKey}',
         },
+        // 接受所有状态码，统一在下方解析 error 结构给出可读提示
+        validateStatus: (_) => true,
       ),
     );
 
     final data = response.data;
-    if (data == null) throw const AiPolishException('空响应');
+    if (data == null) {
+      throw AiPolishException('请求失败（HTTP ${response.statusCode}）');
+    }
+    // 非 2xx：解析官方 error 结构（鉴权失败/限流等），避免抛出英文 DioException
+    if (response.statusCode != null &&
+        (response.statusCode! < 200 || response.statusCode! >= 300)) {
+      throw AiPolishException(_readableError(data, response.statusCode!));
+    }
     final choices = data['choices'];
     if (choices is! List || choices.isEmpty) {
-      throw AiPolishException(data['error']?.toString() ?? '无改写结果');
+      throw AiPolishException(_readableError(data, response.statusCode));
     }
     final first = choices.first;
     if (first is! Map) throw const AiPolishException('响应格式异常');
@@ -51,6 +60,31 @@ abstract final class AiPolish {
       throw const AiPolishException('改写内容为空');
     }
     return content.trim();
+  }
+
+  /// 从官方错误响应中提取可读信息，按 code 给出中文提示。
+  static String _readableError(Map<String, dynamic> data, int? status) {
+    final error = data['error'];
+    final code = error is Map ? error['code'] : data['code'];
+    final message = error is Map ? error['message'] : data['message'];
+    final suffix = status == null ? '' : '（HTTP $status）';
+    final codeText = code?.toString() ?? '';
+    final msgText = message?.toString() ?? '';
+    if (codeText.contains('401') ||
+        codeText.toLowerCase().contains('auth') ||
+        codeText.toLowerCase().contains('token') ||
+        codeText.toLowerCase().contains('key')) {
+      return 'API Key 无效或未开通该模型$suffix';
+    }
+    if (codeText.contains('429') ||
+        codeText.toLowerCase().contains('rate') ||
+        codeText.toLowerCase().contains('limit')) {
+      return '请求过于频繁，请稍后再试$suffix';
+    }
+    final detail = msgText.isNotEmpty
+        ? msgText
+        : (codeText.isNotEmpty ? codeText : '未知错误');
+    return 'AI 返回错误：$detail$suffix';
   }
 }
 
