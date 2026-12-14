@@ -208,7 +208,9 @@ abstract final class SettingBoxKey {
       replyEmojiSchemes = 'replyEmojiSchemes',
       replyEmojiSchemeActive = 'replyEmojiSchemeActive',
       replyHarmonyWords = 'replyHarmonyWords',
-      replyHarmonyOnlyOnReply = 'replyHarmonyOnlyOnReply';
+      replyHarmonyOnlyOnReply = 'replyHarmonyOnlyOnReply',
+      // 发评辅助：截取名（删除 @名字: 片段）
+      replyStripAtName = 'replyStripAtName';
 
   static const String superChatType = 'superChatType',
       enableFullScreenSC = 'enableFullScreenSC',
@@ -305,6 +307,12 @@ abstract final class SettingBoxKey {
   static const String autoReplyBotCorpus = 'autoReplyBotCorpus',
       autoReplyBotRules = 'autoReplyBotRules',
       autoReplyBotEnabled = 'autoReplyBotEnabled';
+
+  // AI 接口（评论区一键过和谐）
+  static const String aiApiUrl = 'aiApiUrl',
+      aiApiKey = 'aiApiKey',
+      aiModel = 'aiModel',
+      aiPolishPrompt = 'aiPolishPrompt';
 }
 
 abstract final class LocalCacheKey {

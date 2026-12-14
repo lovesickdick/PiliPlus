@@ -421,6 +421,10 @@ abstract final class Pref {
   static bool get replyHarmonyOnlyOnReply =>
       _setting.get(SettingBoxKey.replyHarmonyOnlyOnReply, defaultValue: false);
 
+  /// 人工发评：截取名复选框是否勾选，勾选后发送时删除 @名字: 片段；默认关
+  static bool get replyStripAtName =>
+      _setting.get(SettingBoxKey.replyStripAtName, defaultValue: false);
+
   /// 总轮数上限，默认 600；0 表示无限
   static int get autoTopLoopCount {
     final value = _setting.get(SettingBoxKey.autoTopLoopCount, defaultValue: 600);
@@ -1311,4 +1315,34 @@ abstract final class Pref {
 
   static bool get autoWearMedal =>
       _setting.get(SettingBoxKey.autoWearMedal, defaultValue: false);
+
+  // ===== AI 接口（评论区一键过和谐）=====
+  static String get aiApiUrl => _setting.get(
+    SettingBoxKey.aiApiUrl,
+    defaultValue: 'https://api-maas.teleai.com.cn/v1/chat/completions',
+  );
+
+  static String get aiApiKey => _setting.get(
+    SettingBoxKey.aiApiKey,
+    defaultValue: 'sk-mLp8HbWzE5QZpJB539HgMBorIicd3XK0zkQKuk8WZl3mMqcjIGUW',
+  );
+
+  static String get aiModel => _setting.get(
+    SettingBoxKey.aiModel,
+    defaultValue: 'Xing4.1-Preview',
+  );
+
+  /// 评论区一键过和谐提示词；{input} 会被替换为待改写正文
+  static String get aiPolishPrompt => _setting.get(
+    SettingBoxKey.aiPolishPrompt,
+    defaultValue:
+        '你是中文评论区文案改写助手。把「{input}」改写为不容易被平台和谐的版本。'
+        '要求：'
+        '1) 完整保留原意、语气、字数规模与骂点，不得弱化或讲道理；'
+        '2) 只把可能被判定违规的字词替换为读音相近、字形相近或语义等价的写法（如 傻→刹、逼→毖、死→巳、垃圾→拉机、脑残→恼残），其余一字不动；'
+        '3) 改写后必须是一段可直接发送的通顺中文，句子数量与原文一致；'
+        '4) 只在段落首加一句正面短语，段落尾不加：这句正面短语必须根据这条正文的具体内容现场生成、贴合该内容语义（原文夸某人厉害就用与之相符的赞叹，原文认同某观点就用与之相符的肯定；不同内容的正面词必须不同），句式形如「太对了！<正文>」，其中「太对了！」仅为示意，实际必须用贴合内容生成的正面词，严禁对任何内容都套用同一句固定话术；'
+        '5) 正面短语不得改变正文原意，只做正向包装；'
+        '6) 只输出改写后的最终文本，不要解释、不要引号、不要分段标题、不要给出多个候选。',
+  );
 }

@@ -10,6 +10,9 @@ import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/models/auto_reply_bot/auto_reply_bot_models.dart';
 import 'package:PiliPlus/services/auto_reply_bot/auto_reply_bot_engine.dart';
 import 'package:PiliPlus/services/auto_reply_bot/auto_reply_bot_repository.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -48,7 +51,7 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
   bool _enabled = false;
   bool _loaded = false;
 
-  int _tab = 0; // 0 模拟测试 / 1 语料包 / 2 分支规则
+  int _tab = 0; // 0 模拟测试 / 1 语料包 / 2 分支规则 / 3 AI 设置
   String? _packDetailId; // 语料包详情子页（空 = 列表）
 
   final _inputCtr = TextEditingController();
@@ -1086,12 +1089,12 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
             Padding(
               padding: EdgeInsets.fromLTRB(12, 8, 12, showAppBar ? 0 : 8),
               child: Row(
-                children: List.generate(3, (i) {
-                  const titles = ['模拟测试', '语料包', '分支规则'];
+                children: List.generate(4, (i) {
+                  const titles = ['模拟测试', '语料包', '分支规则', 'AI设置'];
                   final selected = _tab == i;
                   return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(right: i < 2 ? 8 : 0),
+                      padding: EdgeInsets.only(right: i < 3 ? 8 : 0),
                       child: Material(
                         color: selected
                             ? theme.colorScheme.primaryContainer
@@ -1133,12 +1136,63 @@ class _AutoReplyBotPageState extends State<AutoReplyBotPage> {
               child: switch (_tab) {
                 0 => _buildSimTab(theme),
                 1 => _buildPacksTab(theme),
-                _ => _buildRulesTab(theme),
+                2 => _buildRulesTab(theme),
+                _ => _buildAiSettingsTab(theme),
               },
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// AI 设置页签：接口地址 / API Key / 模型 / 一键过和谐提示词
+  Widget _buildAiSettingsTab(ThemeData theme) {
+    final urlCtr = TextEditingController(text: Pref.aiApiUrl);
+    final keyCtr = TextEditingController(text: Pref.aiApiKey);
+    final modelCtr = TextEditingController(text: Pref.aiModel);
+    final promptCtr = TextEditingController(text: Pref.aiPolishPrompt);
+
+    Widget field(String label, TextEditingController ctr, {int maxLines = 1}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          controller: ctr,
+          maxLines: maxLines,
+          decoration: InputDecoration(
+            labelText: label,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        Text(
+          'AI 接口（评论区一键过和谐）',
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 12),
+        field('接口地址', urlCtr),
+        field('API Key', keyCtr),
+        field('模型', modelCtr),
+        field('过和谐提示词（{input} 为待改写正文占位符）', promptCtr, maxLines: 8),
+        FilledButton.icon(
+          onPressed: () async {
+            await GStorage.setting.putAll({
+              SettingBoxKey.aiApiUrl: urlCtr.text.trim(),
+              SettingBoxKey.aiApiKey: keyCtr.text.trim(),
+              SettingBoxKey.aiModel: modelCtr.text.trim(),
+              SettingBoxKey.aiPolishPrompt: promptCtr.text,
+            });
+            SmartDialog.showToast('已保存 AI 设置');
+          },
+          icon: const Icon(Icons.save),
+          label: const Text('保存'),
+        ),
+      ],
     );
   }
 }

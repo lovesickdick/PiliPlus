@@ -89,6 +89,10 @@ abstract final class CommentTextProcessor {
     r'[。！？!?；;，,、.…~～”’）)】》」』]',
   );
 
+  /// 截取名：从 @ 开始到中文/英文冒号结束（含两端）整段删除。
+  /// 兼容中英文冒号，不跨行；用于发送时剥离「回复 @名字 : 」等前缀片段。
+  static final RegExp _atNameSpan = RegExp(r'@[^:：\n]*[:：]');
+
   static final Random _rnd = Random();
 
   /// 解析用户自定义同义规则：每行"原词 同义词"，空白分隔。
@@ -146,6 +150,10 @@ abstract final class CommentTextProcessor {
       (match) => replacements[match.group(0)] ?? match.group(0)!,
     );
   }
+
+  /// 截取名：删除所有 @名字: 片段（中英文冒号均可），整段置空。
+  static String stripAtName(String text) =>
+      text.replaceAll(_atNameSpan, '');
 
   /// 取激活方案的候选表情列表。
   static List<String> emojisOfActiveScheme(String schemes, String activeName) {

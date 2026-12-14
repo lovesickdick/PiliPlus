@@ -12,6 +12,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
+import 'package:PiliPlus/http/ai_polish.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/dynamics/result.dart' show FilePicModel;
@@ -72,8 +73,9 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
 
   final RxBool _latexOn = false.obs;
 
-  // 发评辅助：新增表情 / 和谐字（发送时才处理，编辑区保持原文）
+  // 发评辅助：新增表情 / 和谐字 / 截取名（发送时才处理，编辑区保持原文）
   final RxBool _addEmoji = Pref.replyAddEmoji.obs;
+  final RxBool _stripAtName = Pref.replyStripAtName.obs;
 
   /// 发送文本 = 和谐字替换 + 随机表情；未勾选新增表情时只做和谐字替换。
   /// 勾选「在回复时才触发自动替换」后，自动替换在"回复"时触发。
@@ -237,6 +239,26 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
                       icon: const Icon(Icons.emoji_emotions_outlined, size: 22),
                       selected: _addEmoji.value,
                     ),
+                  ),
+                  Obx(
+                    () => ToolbarIconButton(
+                      tooltip: '截取名',
+                      onPressed: () async {
+                        _stripAtName.toggle();
+                        await GStorage.setting.put(
+                          SettingBoxKey.replyStripAtName,
+                          _stripAtName.value,
+                        );
+                      },
+                      icon: const Icon(Icons.text_format_outlined, size: 22),
+                      selected: _stripAtName.value,
+                    ),
+                  ),
+                  ToolbarIconButton(
+                    tooltip: '一键过和谐',
+                    onPressed: _polishToSafeVersion,
+                    icon: const Icon(Icons.auto_fix_high, size: 22),
+                    selected: false,
                   ),
                 ],
               ),
@@ -422,15 +444,19 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         atNameToMid[e.rawText] ??= int.parse(e.id!);
       }
     }
-    final message = _processMessage(editController.rawText);
+    final processed = _processMessage(editController.rawText);
+    final message = widget.replyItem != null && widget.replyItem!.root != 0
+        ? ' 回复 @${widget.replyItem!.member.name} : $processed'
+        : processed;
+    // 截取名：勾选后删除发送内容中所有 @名字: 片段（含前缀与手动 @）
+    final finalMessage =
+        _stripAtName.value ? CommentTextProcessor.stripAtName(message) : message;
     final res = await VideoHttp.replyAdd(
       type: widget.replyType,
       oid: widget.oid,
       root: widget.root,
       parent: widget.parent,
-      message: widget.replyItem != null && widget.replyItem!.root != 0
-          ? ' 回复 @${widget.replyItem!.member.name} : $message'
-          : message,
+      message: finalMessage,
       atNameToMid: atNameToMid,
       pictures: pictures,
       syncToDynamic: _syncToDynamic.value,
@@ -477,6 +503,63 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
       SmartDialog.showToast(
         '无法识别：${warnings.join('、')}（已保留原文）',
       );
+    }
+  }
+
+  /// 一键过和谐：输入超过 8 字时询问，确认后用设置中的提示词调 AI 改写并整体回填。
+  Future<void> _polishToSafeVersion() async {
+    final current = editController.rawText;
+    if (current.trim().length <= 8) {
+      SmartDialog.showToast('输入超过 8 个字才能过和谐');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: Get.context!,
+      builder: (context) => AlertDialog(
+        title: const Text('一键过和谐'),
+        content: const Text('是否改为不容易被和谐版本？'),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    SmartDialog.showLoading(msg: '正在改写…');
+    try {
+      final result = await AiPolish.polish(current);
+      // 整体替换正文：items 与 value 同步，避免 rawText 与富文本项脱节
+      editController.items
+        ..clear()
+        ..add(
+          RichTextItem(
+            type: RichTextType.text,
+            text: result,
+            range: TextRange(start: 0, end: result.length),
+          ),
+        );
+      editController.value = TextEditingValue(
+        text: result,
+        selection: TextSelection.collapsed(offset: result.length),
+      );
+      SmartDialog
+        ..dismiss()
+        ..showToast('已替换为过和谐版本');
+    } on AiPolishException catch (e) {
+      SmartDialog
+        ..dismiss()
+        ..showToast('改写失败：${e.message}');
+    } catch (e) {
+      SmartDialog
+        ..dismiss()
+        ..showToast('改写失败：$e');
     }
   }
 
