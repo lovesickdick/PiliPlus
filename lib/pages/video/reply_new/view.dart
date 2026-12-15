@@ -553,17 +553,14 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         text: result,
         selection: TextSelection.collapsed(offset: result.length),
       );
-      SmartDialog
-        ..dismiss()
-        ..showToast('已替换为过和谐版本');
+      SmartDialog.dismiss();
+      SmartDialog.showToast('已替换为过和谐版本');
     } on AiPolishException catch (e) {
-      SmartDialog
-        ..dismiss()
-        ..showToast('改写失败：${e.message}');
+      SmartDialog.dismiss();
+      SmartDialog.showToast('改写失败：${e.message}');
     } catch (e) {
-      SmartDialog
-        ..dismiss()
-        ..showToast('改写失败：$e');
+      SmartDialog.dismiss();
+      SmartDialog.showToast('改写失败：$e');
     }
   }
 
