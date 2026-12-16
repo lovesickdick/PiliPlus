@@ -75,6 +75,11 @@ class _SettingPageState extends State<SettingPage> {
       icon: Icon(Icons.comment_outlined),
     ),
     _SettingsModel(
+      type: .commentToolSetting,
+      subtitle: '截取名（开关/前后符）、发送过滤词',
+      icon: Icon(Icons.text_format_outlined),
+    ),
+    _SettingsModel(
       type: .autoReplySetting,
       subtitle: '刷置顶、竞评、定时循环、表情与替换',
       icon: Icon(Icons.schedule_outlined),

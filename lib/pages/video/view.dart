@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
+import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -585,14 +586,23 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     child: Stack(
                       clipBehavior: .none,
                       children: [
-                        SizedBox(
-                          width: maxWidth,
-                          height: playerHeight,
-                          child: videoPlayer(
-                            width: maxWidth,
-                            height: playerHeight,
-                          ),
-                        ),
+                        // 播放窗下移：仅竖屏非全屏生效。
+                        // header sliver 先于 body 绘制，若在此直接平移视频，
+                        // 溢出部分会被 body 反向盖住；因此下移时此处只保留占位，
+                        // 真正的视频改由 build() 顶层的浮层 Stack 承载（在 body 之上）。
+                        Obx(() => SizedBox(
+                              width: maxWidth,
+                              height: playerHeight,
+                              child: videoDetailController
+                                          .shiftPlayerDown.value &&
+                                      isPortrait &&
+                                      !this.isFullScreen
+                                  ? const SizedBox.shrink()
+                                  : videoPlayer(
+                                      width: maxWidth,
+                                      height: playerHeight,
+                                    ),
+                            )),
                         _buildHeaderOverlay(),
                       ],
                     ),
@@ -1305,9 +1315,35 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    return videoDetailController.plPlayerController.darkVideoPage
+    final themed = videoDetailController.plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)
         : child;
+    // 播放窗下移浮层：仅在竖屏非全屏且开关开启时，把视频放到页面最上层，
+    // 覆盖评论。header 内对应位置已改为占位，避免重复渲染同一播放器。
+    return Obx(() {
+      if (!videoDetailController.shiftPlayerDown.value ||
+          !isPortrait ||
+          this.isFullScreen ||
+          videoDetailController.plPlayerController.isPipMode) {
+        return themed;
+      }
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          themed,
+          Positioned(
+            top: padding.top + maxHeight * 0.4,
+            left: 0,
+            right: 0,
+            height: videoDetailController.videoHeight,
+            child: videoPlayer(
+              width: maxWidth,
+              height: videoDetailController.videoHeight,
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   Widget buildTabBar({
@@ -1503,6 +1539,62 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         ),
 
         plPlayer(width: width, height: height),
+
+        // 进度下置：仅竖屏非全屏开启时，在画面正下方溢出绘制一条黑底，
+        // 专门承载看点标签与分段条，避免遮挡视频画面与字幕。
+        Obx(() {
+          if (!videoDetailController.progressBelowVideo.value ||
+              !isPortrait ||
+              isFullScreen) {
+            return const SizedBox.shrink();
+          }
+          final showVP = videoDetailController.plPlayerController
+                  .showViewPoints &&
+              videoDetailController.viewPointList.isNotEmpty &&
+              videoDetailController.showVP.value;
+          final showSeg = videoDetailController.plPlayerController
+                  .enableBlock &&
+              videoDetailController.segmentProgressList.isNotEmpty;
+          if (!showVP && !showSeg) return const SizedBox.shrink();
+          return Positioned(
+            top: height + 2,
+            left: 0,
+            right: 0,
+            height: 20,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(color: Colors.black),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (showVP)
+                    Positioned.fill(
+                      child: ViewPointSegmentProgressBar(
+                        height: 18,
+                        segments: videoDetailController.viewPointList,
+                        onSeek: (position) {
+                          if (!videoDetailController
+                              .plPlayerController.controlsLock.value) {
+                            videoDetailController.plPlayerController
+                                .seekTo(position);
+                          }
+                        },
+                      ),
+                    ),
+                  if (showSeg)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 3,
+                      child: SegmentProgressBar(
+                        segments: videoDetailController.segmentProgressList,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }),
 
         Obx(() {
           if (!videoDetailController.autoPlay) {

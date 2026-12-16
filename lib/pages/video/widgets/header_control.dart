@@ -441,6 +441,37 @@ class HeaderControlState extends State<HeaderControl>
                         )
                       : null,
                 ),
+                // 播放页个性设置（仅竖屏非全屏生效）
+                Obx(
+                  () => ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.vertical_align_center, size: 20),
+                    title: const Text('播放窗下移 40%', style: titleStyle),
+                    subtitle: const Text('仅竖屏非全屏生效，避开通知遮挡；评论可被遮挡'),
+                    trailing: Switch(
+                      value: videoDetailCtr.shiftPlayerDown.value,
+                      onChanged: (value) {
+                        videoDetailCtr.shiftPlayerDown.value = value;
+                        setting.put(SettingBoxKey.shiftPlayerDown, value);
+                      },
+                    ),
+                  ),
+                ),
+                Obx(
+                  () => ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.linear_scale, size: 20),
+                    title: const Text('进度条移到画面下方', style: titleStyle),
+                    subtitle: const Text('仅竖屏生效，看点/分段条移至画面下方黑条，不挡字幕'),
+                    trailing: Switch(
+                      value: videoDetailCtr.progressBelowVideo.value,
+                      onChanged: (value) {
+                        videoDetailCtr.progressBelowVideo.value = value;
+                        setting.put(SettingBoxKey.progressBelowVideo, value);
+                      },
+                    ),
+                  ),
+                ),
                 if (!isFileSource) ...[
                   ListTile(
                     dense: true,

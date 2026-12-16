@@ -1,3 +1,4 @@
+import 'package:PiliPlus/pages/setting/models/comment_tool_settings.dart';
 import 'package:PiliPlus/pages/setting/models/dm_settings.dart';
 import 'package:PiliPlus/pages/setting/models/dyn_settings.dart';
 import 'package:PiliPlus/pages/setting/models/extra_settings.dart';
@@ -16,6 +17,7 @@ enum SettingType {
   playSetting('播放器设置'),
   dmSetting('弹幕设置'),
   replySetting('评论设置'),
+  commentToolSetting('发评工具'),
   autoReplySetting('自动评论'),
   dynSetting('动态设置'),
   styleSetting('外观设置'),
@@ -36,6 +38,7 @@ enum SettingType {
     .dmSetting => dmSettings,
     .dynSetting => dynSettings,
     .replySetting => replySettings,
+    .commentToolSetting => commentToolSettings,
     .autoReplySetting => autoReplySettings,
     .styleSetting => styleSettings,
     .extraSetting => extraSettings,

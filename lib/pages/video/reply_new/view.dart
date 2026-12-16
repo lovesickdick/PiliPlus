@@ -444,13 +444,21 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         atNameToMid[e.rawText] ??= int.parse(e.id!);
       }
     }
-    final processed = _processMessage(editController.rawText);
-    final message = widget.replyItem != null && widget.replyItem!.root != 0
-        ? ' 回复 @${widget.replyItem!.member.name} : $processed'
-        : processed;
-    // 截取名：勾选后删除发送内容中所有 @名字: 片段（含前缀与手动 @）
+    // 发送内容只取输入框原文：历史代码曾在此硬编码拼接「 回复 @名字 : 」前缀，
+    // 与截取名功能（删除 @名字: 片段）语义冲突，且删后残留「回复」二字与空格，已移除。
+    // 被回复者的 @提及由 atNameToMid（富文本 at 项）承载，不依赖文本前缀。
+    final message = _processMessage(editController.rawText);
+    // 截取名：勾选后删除发送内容中所有「起始符+名字+结束符」片段（含手动 @）
+    final stripped = _stripAtName.value
+        ? CommentTextProcessor.stripAtName(
+            message,
+            prefix: Pref.replyStripAtNamePrefix,
+            suffix: Pref.replyStripAtNameSuffix,
+          )
+        : message;
+    // 过滤词：按空白分割，每个词在发送前删除一次（仅人工输入框生效）
     final finalMessage =
-        _stripAtName.value ? CommentTextProcessor.stripAtName(message) : message;
+        CommentTextProcessor.removeFilterWords(stripped, Pref.replyFilterWords);
     final res = await VideoHttp.replyAdd(
       type: widget.replyType,
       oid: widget.oid,

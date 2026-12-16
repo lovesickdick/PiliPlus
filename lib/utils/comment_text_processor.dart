@@ -89,9 +89,9 @@ abstract final class CommentTextProcessor {
     r'[。！？!?；;，,、.…~～”’）)】》」』]',
   );
 
-  /// 截取名：从 @ 开始到中文/英文冒号结束（含两端）整段删除。
-  /// 兼容中英文冒号，不跨行；用于发送时剥离「回复 @名字 : 」等前缀片段。
-  static final RegExp _atNameSpan = RegExp(r'@[^:：\n]*[:：]');
+  /// 截取名默认边界：起始符 '@'，结束符 ':' 与 '：'（兼容中英文冒号）。
+  static const String defaultStripAtNamePrefix = '@';
+  static const String defaultStripAtNameSuffix = ':：';
 
   static final Random _rnd = Random();
 
@@ -151,9 +151,36 @@ abstract final class CommentTextProcessor {
     );
   }
 
-  /// 截取名：删除所有 @名字: 片段（中英文冒号均可），整段置空。
-  static String stripAtName(String text) =>
-      text.replaceAll(_atNameSpan, '');
+  /// 发送前过滤词：按空白分割，逐词删除每个词的一次出现（整段置空）。
+  /// 词与词之间用空白分隔；为空词或文本为空时不处理。
+  static String removeFilterWords(String text, String rawWords) {
+    if (text.isEmpty || rawWords.trim().isEmpty) return text;
+    var result = text;
+    for (final word in rawWords.split(RegExp(r'\s+'))) {
+      if (word.isEmpty) continue;
+      final index = result.indexOf(word);
+      if (index < 0) continue;
+      result = result.substring(0, index) +
+          result.substring(index + word.length);
+    }
+    return result;
+  }
+
+  /// 截取名：删除所有「起始符 + 名字 + 结束符」片段（含两端），整段置空。
+  /// 起始符整体按字面转义；结束符按字符集处理（多个字符任一命中即可）；不跨行。
+  static String stripAtName(
+    String text, {
+    required String prefix,
+    required String suffix,
+  }) {
+    if (text.isEmpty) return text;
+    final pre = prefix.isEmpty ? defaultStripAtNamePrefix : prefix;
+    final suf = suffix.isEmpty ? defaultStripAtNameSuffix : suffix;
+    final preEsc = RegExp.escape(pre);
+    final sufAlt = suf.split('').map(RegExp.escape).join('|');
+    // '.' 默认不跨行，配合非贪婪 '*?' 命中最近的结束符，等价原 [^:：\n]* 语义
+    return text.replaceAll(RegExp('$preEsc.*?($sufAlt)'), '');
+  }
 
   /// 取激活方案的候选表情列表。
   static List<String> emojisOfActiveScheme(String schemes, String activeName) {

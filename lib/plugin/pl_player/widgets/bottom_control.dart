@@ -117,7 +117,10 @@ class BottomControl extends StatelessWidget {
                       ),
                     ),
                     if (controller.enableBlock &&
-                        videoDetailController.segmentProgressList.isNotEmpty)
+                        videoDetailController.segmentProgressList.isNotEmpty &&
+                        !(videoDetailController.progressBelowVideo.value &&
+                            MediaQuery.isPortraitOf(context) &&
+                            !isFullScreen))
                       Positioned(
                         left: 0,
                         right: 0,
@@ -128,7 +131,10 @@ class BottomControl extends StatelessWidget {
                       ),
                     if (controller.showViewPoints &&
                         videoDetailController.viewPointList.isNotEmpty &&
-                        videoDetailController.showVP.value)
+                        videoDetailController.showVP.value &&
+                        !(videoDetailController.progressBelowVideo.value &&
+                            MediaQuery.isPortraitOf(context) &&
+                            !isFullScreen))
                       Padding(
                         padding: const .only(bottom: 8.75),
                         child: ViewPointSegmentProgressBar(

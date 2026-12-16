@@ -425,6 +425,18 @@ abstract final class Pref {
   static bool get replyStripAtName =>
       _setting.get(SettingBoxKey.replyStripAtName, defaultValue: false);
 
+  /// 人工发评：截取名起始符，默认 '@'
+  static String get replyStripAtNamePrefix =>
+      _setting.get(SettingBoxKey.replyStripAtNamePrefix, defaultValue: '@');
+
+  /// 人工发评：截取名结束符，默认 ':：'（兼容中英文冒号）
+  static String get replyStripAtNameSuffix =>
+      _setting.get(SettingBoxKey.replyStripAtNameSuffix, defaultValue: ':：');
+
+  /// 人工发评：发送前过滤词，空格分割，逐词删除；默认空
+  static String get replyFilterWords =>
+      _setting.get(SettingBoxKey.replyFilterWords, defaultValue: '');
+
   /// 总轮数上限，默认 600；0 表示无限
   static int get autoTopLoopCount {
     final value = _setting.get(SettingBoxKey.autoTopLoopCount, defaultValue: 600);
@@ -578,6 +590,14 @@ abstract final class Pref {
   static bool get showViewPoints =>
       _setting.get(SettingBoxKey.showViewPoints, defaultValue: true);
 
+  /// 播放页个性：播放窗下移 40% 屏高（仅竖屏非全屏生效）
+  static bool get shiftPlayerDown =>
+      _setting.get(SettingBoxKey.shiftPlayerDown, defaultValue: false);
+
+  /// 播放页个性：看点标签与分段条移入画面下方黑条（仅竖屏生效）
+  static bool get progressBelowVideo =>
+      _setting.get(SettingBoxKey.progressBelowVideo, defaultValue: false);
+
   static bool get showRelatedVideo =>
       _setting.get(SettingBoxKey.showRelatedVideo, defaultValue: true);
 
@@ -648,7 +668,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.cdnSpeedTest, defaultValue: true);
 
   static bool get autoUpdate =>
-      _setting.get(SettingBoxKey.autoUpdate, defaultValue: true);
+      _setting.get(SettingBoxKey.autoUpdate, defaultValue: false);
 
   static bool get horizontalPreview =>
       _setting.get(SettingBoxKey.horizontalPreview, defaultValue: false);

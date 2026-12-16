@@ -1727,7 +1727,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         ),
                       ),
                       if (plPlayerController.enableBlock &&
-                          videoDetailController.segmentProgressList.isNotEmpty)
+                          videoDetailController.segmentProgressList.isNotEmpty &&
+                          !(videoDetailController.progressBelowVideo.value &&
+                              MediaQuery.isPortraitOf(context) &&
+                              !isFullScreen))
                         Positioned(
                           left: 0,
                           right: 0,
@@ -1738,7 +1741,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                         ),
                       if (plPlayerController.showViewPoints &&
                           videoDetailController.viewPointList.isNotEmpty &&
-                          videoDetailController.showVP.value)
+                          videoDetailController.showVP.value &&
+                          !(videoDetailController.progressBelowVideo.value &&
+                              MediaQuery.isPortraitOf(context) &&
+                              !isFullScreen))
                         Padding(
                           padding: const .only(bottom: 4.25),
                           child: ViewPointSegmentProgressBar(

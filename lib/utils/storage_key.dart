@@ -78,6 +78,9 @@ abstract final class SettingBoxKey {
       dynamicPeriod = 'dynamicPeriod',
       schemeVariant = 'schemeVariant',
       showViewPoints = 'showViewPoints',
+      // 播放页个性：播放窗下移 40% 屏高（仅竖屏非全屏）/ 进度标签与分段条移入画面下方黑条（仅竖屏）
+      shiftPlayerDown = 'shiftPlayerDown',
+      progressBelowVideo = 'progressBelowVideo',
       showRelatedVideo = 'showRelatedVideo',
       showVideoReply = 'showVideoReply',
       showBangumiReply = 'showBangumiReply',
@@ -210,7 +213,11 @@ abstract final class SettingBoxKey {
       replyHarmonyWords = 'replyHarmonyWords',
       replyHarmonyOnlyOnReply = 'replyHarmonyOnlyOnReply',
       // 发评辅助：截取名（删除 @名字: 片段）
-      replyStripAtName = 'replyStripAtName';
+      replyStripAtName = 'replyStripAtName',
+      replyStripAtNamePrefix = 'replyStripAtNamePrefix',
+      replyStripAtNameSuffix = 'replyStripAtNameSuffix',
+      // 发评辅助：发送前按空格分割逐词删除
+      replyFilterWords = 'replyFilterWords';
 
   static const String superChatType = 'superChatType',
       enableFullScreenSC = 'enableFullScreenSC',
