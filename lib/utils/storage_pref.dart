@@ -590,11 +590,11 @@ abstract final class Pref {
   static bool get showViewPoints =>
       _setting.get(SettingBoxKey.showViewPoints, defaultValue: true);
 
-  /// 播放页个性：播放窗下移 40% 屏高（仅竖屏非全屏生效）
+  /// 播放页个性①：播放窗下移 40% 屏高（仅竖屏非全屏）
   static bool get shiftPlayerDown =>
       _setting.get(SettingBoxKey.shiftPlayerDown, defaultValue: false);
 
-  /// 播放页个性：看点标签与分段条移入画面下方黑条（仅竖屏生效）
+  /// 播放页个性②：看点/分段条移到画面下方黑条（仅竖屏）
   static bool get progressBelowVideo =>
       _setting.get(SettingBoxKey.progressBelowVideo, defaultValue: false);
 

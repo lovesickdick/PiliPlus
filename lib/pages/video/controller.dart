@@ -190,10 +190,10 @@ class VideoDetailController extends GetxController
   /// 完全隐藏视频区域，让评论区占满屏幕
   late final RxBool isVideoHidden = false.obs;
 
-  /// 播放页个性：播放窗下移 40% 屏高（仅竖屏非全屏生效）
+  /// 播放页个性①：播放窗下移 40% 屏高（仅竖屏非全屏）
   late final RxBool shiftPlayerDown = Pref.shiftPlayerDown.obs;
 
-  /// 播放页个性：看点标签与分段条移入画面下方黑条（仅竖屏生效）
+  /// 播放页个性②：看点/分段条移到画面下方黑条（仅竖屏）
   late final RxBool progressBelowVideo = Pref.progressBelowVideo.obs;
 
   ScrollController? _scrollCtr;

@@ -78,7 +78,7 @@ abstract final class SettingBoxKey {
       dynamicPeriod = 'dynamicPeriod',
       schemeVariant = 'schemeVariant',
       showViewPoints = 'showViewPoints',
-      // 播放页个性：播放窗下移 40% 屏高（仅竖屏非全屏）/ 进度标签与分段条移入画面下方黑条（仅竖屏）
+      // 播放页个性（两个独立开关）
       shiftPlayerDown = 'shiftPlayerDown',
       progressBelowVideo = 'progressBelowVideo',
       showRelatedVideo = 'showRelatedVideo',
