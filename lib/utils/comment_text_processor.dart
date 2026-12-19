@@ -167,17 +167,7 @@ abstract final class CommentTextProcessor {
   }
 
   /// 截取名：删除所有「起始符 + 名字 + 结束符」片段（含两端），整段置空。
-  /// 起始符整体按字面转义；结束符按字符集处理（多个字符任一命中即可）；不跨行。
-  /// 兼容工具栏 @ 按钮插入的「@名字 」（无结束符、以空白/行尾收尾）：
-  /// 除配置的结束符外，空白与行尾也视为合法结束边界，否则按钮选人后勾截取名
-  /// 永远匹配不到，表现为「没有字符截取」。
-  ///
-  /// 双分支设计（避免误删正文）：
-  /// - 分支一：名字后紧跟「结束符或空白」，用宽泛 `.*?` 匹配，保证名字本身
-  ///   含标点（如 `张三.李四`）也能截到——这是工具栏选人的主路径。
-  /// - 分支二：名字到行尾都无结束符时，用「窄名字体」匹配，窄名字体排除空白、
-  ///   起始符字符、结束符字符与常见句读标点，确保 `$` 兜底不会跨越标点把
-  ///   `@名字，你好`、`test@example.com` 这类正文整段吞掉。
+  /// 起始符整体按字面转义；结束符按字符集处理（多个字符任一命中即可）。
   static String stripAtName(
     String text, {
     required String prefix,
@@ -189,31 +179,8 @@ abstract final class CommentTextProcessor {
     final preEsc = RegExp.escape(pre);
     final sufChars = suf.split('');
     final sufAlt = sufChars.map(RegExp.escape).join('|');
-
-    // 窄名字体需排除的字符：空白、起始符各字符、结束符各字符、常见句读标点。
-    // 在字符类内仅 ']' '\' '^' '-' 需转义，其余按字面写入。
-    final excluded = <String>{
-      ...pre.split(''),
-      ...sufChars,
-      ...' \t\n\r',
-      ...'，。！？；、,.!?;()（）[]{}<>《》「」『』【】"\'#@',
-    };
-    final cls = excluded.map((c) {
-      switch (c) {
-        case ']':
-        case '\\':
-        case '^':
-        case '-':
-          return '\\$c';
-        default:
-          return c;
-      }
-    }).join();
-    final narrowName = '[^$cls]*?';
-
-    // 分支一：preEsc + 宽泛名字 + (结束符|空白)；分支二：preEsc + 窄名字 + 行尾。
     return text.replaceAll(
-      RegExp('$preEsc(?:.*?(?:$sufAlt|\\s)|$narrowName\$)'),
+      RegExp('$preEsc.*?(?:$sufAlt)'),
       '',
     );
   }
