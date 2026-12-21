@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/home/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
@@ -42,6 +43,8 @@ class _MainAppState extends PopScopeState<MainApp>
   @override
   void initState() {
     super.initState();
+    // 评论批量举报：恢复队列/限流/黑名单/开启状态，开启状态下自动续跑
+    CommentReportService.instance.init();
     addObserverMobile(this);
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.addHandler(_handleKeyEvent);
@@ -82,7 +85,8 @@ class _MainAppState extends PopScopeState<MainApp>
     _mainController
       ..checkUnreadDynamic()
       ..checkDefaultSearch(true)
-      ..checkUnread(_mainController.useBottomNav);
+      ..checkUnread(_mainController.useBottomNav)
+      ..refreshDailyTaskIfMine();
     super.didPopNext();
   }
 
@@ -98,7 +102,8 @@ class _MainAppState extends PopScopeState<MainApp>
       _mainController
         ..checkUnreadDynamic()
         ..checkDefaultSearch(true)
-        ..checkUnread(_mainController.useBottomNav);
+        ..checkUnread(_mainController.useBottomNav)
+        ..refreshDailyTaskIfMine();
     }
   }
 

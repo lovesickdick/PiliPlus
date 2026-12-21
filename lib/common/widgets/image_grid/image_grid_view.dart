@@ -67,11 +67,13 @@ class ImageGridView extends StatelessWidget {
     super.key,
     required this.picArr,
     this.onViewImage,
+    this.onAddToReply,
     this.fullScreen = false,
   });
 
   final List<ImageModel> picArr;
   final VoidCallback? onViewImage;
+  final ValueChanged<SourceModel>? onAddToReply;
   final bool fullScreen;
 
   static bool horizontalPreview = Pref.horizontalPreview;
@@ -85,8 +87,8 @@ class ImageGridView extends StatelessWidget {
           sourceType: isLive ? .livePhoto : .networkImage,
           url: item.url,
           liveUrl: isLive ? item.liveUrl : null,
-          width: isLive ? item.width.toInt() : null,
-          height: isLive ? item.height.toInt() : null,
+          width: item.width.toInt(),
+          height: item.height.toInt(),
           isLongPic: item.isLongPic,
         );
       },
@@ -104,6 +106,7 @@ class ImageGridView extends StatelessWidget {
             sources: imgList,
             initIndex: index,
             quality: GlobalData().imgQuality,
+            onAddToReply: onAddToReply,
           ),
           enableDrag: false,
         );
@@ -113,6 +116,7 @@ class ImageGridView extends StatelessWidget {
     PageUtils.imageView(
       initialPage: index,
       imgList: imgList,
+      onAddToReply: onAddToReply,
       tag: hashCode.toString(),
     );
   }

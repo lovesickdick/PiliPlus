@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
+import 'package:PiliPlus/pages/comment_report/comment_report_bar.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/router/app_pages.dart';
 import 'package:PiliPlus/services/account_service.dart';
@@ -361,12 +362,19 @@ class MyApp extends StatelessWidget {
       );
     }
     if (PlatformUtils.isDesktop) {
-      return BackDetector(
+      child = BackDetector(
         onBack: _onBack,
         child: child,
       );
     }
-    return child;
+    // 全局底部悬浮条：仅在举报模式开启时由 CommentReportBar 自身显示。
+    // 放在最外层 Stack，覆盖所有页面且不受各页面 Scaffold 影响。
+    return Stack(
+      children: [
+        child!,
+        const CommentReportBar(),
+      ],
+    );
   }
 
   /// from [DynamicColorBuilderState.initPlatformState]

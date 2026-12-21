@@ -352,6 +352,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
             ),
             onTap: () {
               Get.back();
+              reportShareForDailyTask();
               Utils.copyText(videoUrl);
             },
             trailing: playedTimePos.isNotEmpty
@@ -360,6 +361,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
                     icon: const Icon(Icons.timer_outlined),
                     onPressed: () {
                       Get.back();
+                      reportShareForDailyTask();
                       Utils.copyText('$videoUrl$playedTimePos');
                     },
                   )
@@ -373,6 +375,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
             ),
             onTap: () {
               Get.back();
+              reportShareForDailyTask();
               PiliAndroidHelper.openUrl(videoUrl);
             },
           ),
@@ -385,6 +388,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
               ),
               onTap: () {
                 Get.back();
+                reportShareForDailyTask();
                 ShareUtils.shareText(
                   '${videoDetail.title} '
                   'UP主: ${videoDetail.owner!.name!}'
@@ -401,6 +405,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
               ),
               onTap: () {
                 Get.back();
+                reportShareForDailyTask();
                 showModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
@@ -429,6 +434,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
               ),
               onTap: () {
                 Get.back();
+                reportShareForDailyTask();
                 try {
                   PageUtils.pmShare(
                     context,

@@ -1,7 +1,9 @@
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/http/api.dart';
+import 'package:PiliPlus/http/comment_report_result.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
 import 'package:PiliPlus/models_new/emote/data.dart';
 import 'package:PiliPlus/models_new/emote/package.dart';
 import 'package:PiliPlus/models_new/reply/data.dart';
@@ -178,35 +180,65 @@ abstract final class ReplyHttp {
     }
   }
 
-  static Future<LoadingState<void>> report({
+  /// 举报评论（网页模式 cookie 接口，返回原始 code/message 供批量服务分级）
+  static Future<CommentReportApiResult> reportRaw({
     required Object rpid,
     required Object oid,
+    required int type,
     required int reasonType,
-    bool banUid = true,
+    bool banUid = false,
     String? reasonDesc,
   }) async {
     final res = await Request().post(
       Api.replyReport,
       data: {
-        'add_blacklist': banUid,
-        'csrf': Accounts.main.csrf,
-        'gaia_source': 'main_h5',
+        'type': type,
         'oid': oid,
-        'platform': 'android',
-        'reason': reasonType,
         'rpid': rpid,
-        'scene': 'main',
-        'type': 1,
-        'content': ?reasonDesc,
+        'reason': reasonType,
+        'content': reasonDesc ?? '',
+        'add_blacklist': banUid,
+        'ordering': 'heat',
+        'statistics': '{"appId":100,"platform":5}',
+        'gaia_source': 'main_web',
+        'csrf': Accounts.main.csrf,
       },
-      options: Options(contentType: Headers.formUrlEncodedContentType),
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        validateStatus: (status) =>
+            status != null && (status < 300 || status == 412),
+      ),
     );
-
-    if (res.data['code'] == 0) {
-      return const Success(null);
-    } else {
-      return Error(res.data['message']);
+    final parsed = parseCommentReportApiResult(res.data);
+    if (res.statusCode == 412) {
+      return CommentReportApiResult(
+        code: -412,
+        message: parsed.message.isEmpty ? 'HTTP 412' : parsed.message,
+      );
     }
+    return parsed;
+  }
+
+  static Future<LoadingState<void>> report({
+    required Object rpid,
+    required Object oid,
+    int type = 1,
+    required int reasonType,
+    bool banUid = false,
+    String? reasonDesc,
+  }) async {
+    final result = await reportRaw(
+      rpid: rpid,
+      oid: oid,
+      type: type,
+      reasonType: reasonType,
+      banUid: banUid,
+      reasonDesc: reasonDesc,
+    );
+    if (result.code == 0) {
+      return const Success(null);
+    }
+    return Error(result.message);
   }
 
   static Future<LoadingState<ReplyInteractData>> replyInteraction({

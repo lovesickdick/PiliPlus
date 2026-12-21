@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
+import 'package:PiliPlus/models_new/daily_task/data.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/view.dart';
@@ -94,6 +95,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     _buildUserInfo(theme, secondary),
+                    _buildDailyTask(theme, secondary),
                     _buildActions(secondary),
                     for (final tab in controller.mineTabs)
                       switch (tab) {
@@ -408,6 +410,163 @@ class _MediaPageState extends CommonPageState<MinePage>
         ],
       );
     });
+  }
+
+  Widget _buildDailyTask(ThemeData theme, Color secondary) {
+    return Obx(() {
+      if (!controller.isLogin) {
+        return const SizedBox.shrink();
+      }
+      final state = controller.dailyTaskState.value;
+      final task = switch (state) {
+        Success(:final response) => response,
+        _ => const DailyTaskData(),
+      };
+      final isLoading = state is Loading;
+      final isError = state is Error;
+      final isSuccess = state is Success;
+      final ringColor = isError
+          ? theme.colorScheme.error
+          : (isSuccess && task.isAllDone ? Colors.green : secondary);
+      final labelStyle = theme.textTheme.labelMedium!.copyWith(
+        color: theme.colorScheme.outline,
+      );
+      final watchedDone = isSuccess && task.watched;
+      final sharedDone = isSuccess && task.shared;
+      return Padding(
+        padding: const .symmetric(horizontal: 20, vertical: 6),
+        child: Container(
+          padding: const .symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.35),
+            borderRadius: Style.mdRadius,
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 72,
+                height: 72,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: isLoading
+                          ? null
+                          : (isSuccess ? task.coinProgress : 0),
+                      backgroundColor: theme.colorScheme.outline.withValues(
+                        alpha: 0.25,
+                      ),
+                      valueColor: AlwaysStoppedAnimation<Color>(ringColor),
+                      strokeWidth: 6,
+                      strokeCap: StrokeCap.round,
+                    ),
+                    Column(
+                      mainAxisSize: .min,
+                      children: [
+                        Text(
+                          isSuccess
+                              ? '${task.coinCount}/${DailyTaskData.coinTarget}'
+                              : '--/${DailyTaskData.coinTarget}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: ringColor,
+                          ),
+                        ),
+                        Text('投币', style: labelStyle),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    Text(
+                      '每日经验任务',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _dailyTaskStatus(
+                      icon: Icons.play_circle_outlined,
+                      label: '观看',
+                      statusIcon: _dailyTaskStatusIcon(state, watchedDone),
+                      status: _dailyTaskStatusText(state, watchedDone),
+                      color: _dailyTaskStatusColor(state, watchedDone, theme),
+                      theme: theme,
+                    ),
+                    const SizedBox(height: 4),
+                    _dailyTaskStatus(
+                      icon: Icons.share_outlined,
+                      label: '转发',
+                      statusIcon: _dailyTaskStatusIcon(state, sharedDone),
+                      status: _dailyTaskStatusText(state, sharedDone),
+                      color: _dailyTaskStatusColor(state, sharedDone, theme),
+                      theme: theme,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  IconData _dailyTaskStatusIcon(
+    LoadingState<DailyTaskData> state,
+    bool done,
+  ) => switch (state) {
+    Loading() => Icons.hourglass_empty,
+    Error() => Icons.error_outline,
+    Success() => done ? Icons.check_circle : Icons.radio_button_unchecked,
+  };
+
+  String _dailyTaskStatusText(
+    LoadingState<DailyTaskData> state,
+    bool done,
+  ) => switch (state) {
+    Loading() => '加载中',
+    Error() => '获取失败',
+    Success() => done ? '已完成' : '未完成',
+  };
+
+  Color _dailyTaskStatusColor(
+    LoadingState<DailyTaskData> state,
+    bool done,
+    ThemeData theme,
+  ) => switch (state) {
+    Loading() => theme.colorScheme.outline,
+    Error() => theme.colorScheme.error,
+    Success() => done ? Colors.green : theme.colorScheme.outline,
+  };
+
+  Widget _dailyTaskStatus({
+    required IconData icon,
+    required String label,
+    required IconData statusIcon,
+    required String status,
+    required Color color,
+    required ThemeData theme,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 6),
+        Text(label, style: theme.textTheme.labelMedium),
+        const Spacer(),
+        Icon(statusIcon, size: 16, color: color),
+        const SizedBox(width: 4),
+        Text(
+          status,
+          style: theme.textTheme.labelMedium?.copyWith(color: color),
+        ),
+      ],
+    );
   }
 
   Widget _btn({

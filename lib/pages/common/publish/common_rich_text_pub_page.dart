@@ -72,6 +72,9 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
       enablePublish.value = true;
     }
     imageList = RxList<PicModel>(widget.pics ?? <PicModel>[]);
+    if (imageList.isNotEmpty) {
+      enablePublish.value = true;
+    }
   }
 
   @override
@@ -244,6 +247,9 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
           } else {
             imageList.add(FilePicModel(path: pickedFiles[i].path));
           }
+        }
+        if (imageList.isNotEmpty) {
+          enablePublish.value = true;
         }
         callback?.call();
       }
@@ -464,6 +470,14 @@ abstract class CommonRichTextPubPageState<T extends CommonRichTextPubPage>
 
   @override
   void onSave() => widget.onSave?.call(editController.items);
+
+  @override
+  void onChanged(String value) {
+    super.onChanged(value);
+    if (imageList.isNotEmpty) {
+      enablePublish.value = true;
+    }
+  }
 
   Widget get emojiBtn => Obx(
     () {

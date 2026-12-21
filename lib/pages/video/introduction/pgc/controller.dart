@@ -160,6 +160,7 @@ class PgcIntroController extends CommonIntroController {
             child: const Text('复制链接', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
+              reportShareForDailyTask();
               Utils.copyText(videoUrl);
             },
           ),
@@ -167,6 +168,7 @@ class PgcIntroController extends CommonIntroController {
             child: const Text('其它app打开', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
+              reportShareForDailyTask();
               PiliAndroidHelper.openUrl(videoUrl);
             },
           ),
@@ -176,6 +178,7 @@ class PgcIntroController extends CommonIntroController {
               onPressed: () {
                 final item = findEpisode(cid.value);
                 Get.back();
+                reportShareForDailyTask();
                 ShareUtils.shareText(
                   '${pgcItem.title} ${item.showTitle}'
                   ' - $videoUrl',
@@ -187,6 +190,7 @@ class PgcIntroController extends CommonIntroController {
               child: const Text('分享至动态', style: TextStyle(fontSize: 14)),
               onPressed: () {
                 Get.back();
+                reportShareForDailyTask();
                 final item = findEpisode(cid.value);
                 showModalBottomSheet(
                   context: context,
@@ -230,6 +234,7 @@ class PgcIntroController extends CommonIntroController {
               ),
               onPressed: () {
                 Get.back();
+                reportShareForDailyTask();
                 try {
                   final item = findEpisode(cid.value);
                   final title =

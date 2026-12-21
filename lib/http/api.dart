@@ -145,6 +145,7 @@ abstract final class Api {
   // aid	num	稿件avid	必要（可选）	avid与bvid任选一个
   // bvid	str	稿件bvid	必要（可选）	avid与bvid任选一个
   // csrf	str	CSRF Token（位于cookie）	必要
+  static const String shareVideo = '/x/web-interface/share/add';
 
   // 一键三连
   // https://api.bilibili.com/x/web-interface/archive/like/triple
@@ -895,6 +896,13 @@ abstract final class Api {
   static const String spaceSettingMod = '/x/space/privacy/batch/modify';
 
   static const String vipExpAdd = '/x/vip/experience/add';
+
+  /// 每日奖励状态：watch/share 为 bool，coins 为今日投币奖励经验（上限 50）。
+  static const String dailyExpReward = '/x/member/web/exp/reward';
+
+  /// 实时投币经验：number 为今日投币奖励经验（上限 50）。
+  static const String dailyCoinExp =
+      'https://www.bilibili.com/plus/account/exp.php';
 
   static const String coinLog = '/x/member/web/coin/log';
 

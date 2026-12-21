@@ -273,6 +273,7 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
                 replyItem: replyItem,
                 mentionItem: mentionItem,
                 items: savedReplies[key],
+                pics: ReplyPage.takePendingPics(),
 
                 /// hd api deprecated
                 // canUploadPic: canUploadPic,

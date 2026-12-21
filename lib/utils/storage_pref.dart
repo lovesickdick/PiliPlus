@@ -304,11 +304,11 @@ abstract final class Pref {
 
   /// 是否启用指定用户头像框
   static bool get enableAvatarFrame =>
-      _setting.get(SettingBoxKey.enableAvatarFrame, defaultValue: false);
+      _setting.get(SettingBoxKey.enableAvatarFrame, defaultValue: true);
 
   /// 指定用户头像框：空格分隔的用户名（子串匹配，大小写不敏感）
   static String get avatarFrameNames =>
-      _setting.get(SettingBoxKey.avatarFrameNames, defaultValue: '');
+      _setting.get(SettingBoxKey.avatarFrameNames, defaultValue: '繁星 tof2 LlLlAya');
 
   /// 自定义头像框路径，为空表示使用内置
   static String get avatarFramePath => _setting.get(
@@ -423,7 +423,7 @@ abstract final class Pref {
 
   /// 人工发评：截取名复选框是否勾选，勾选后发送时删除 @名字: 片段；默认关
   static bool get replyStripAtName =>
-      _setting.get(SettingBoxKey.replyStripAtName, defaultValue: false);
+      _setting.get(SettingBoxKey.replyStripAtName, defaultValue: true);
 
   /// 人工发评：截取名起始符，默认 '@'
   static String get replyStripAtNamePrefix =>
@@ -494,7 +494,7 @@ abstract final class Pref {
   }
 
   static bool get appRcmd =>
-      _setting.get(SettingBoxKey.appRcmd, defaultValue: true);
+      _setting.get(SettingBoxKey.appRcmd, defaultValue: false);
 
   /// 首页推荐来源。新键优先，旧版本只存了 [appRcmd] 布尔值，按原语义映射。
   static RcmdSource get rcmdSource {
@@ -624,7 +624,7 @@ abstract final class Pref {
   );
 
   static int? get replyLengthLimit {
-    int length = _setting.get(SettingBoxKey.replyLengthLimit, defaultValue: 6);
+    int length = _setting.get(SettingBoxKey.replyLengthLimit, defaultValue: 80);
     if (length <= 0) {
       return null;
     }
@@ -890,7 +890,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.disableLikeMsg, defaultValue: false);
 
   static bool get enableWordRe =>
-      _setting.get(SettingBoxKey.enableWordRe, defaultValue: false);
+      _setting.get(SettingBoxKey.enableWordRe, defaultValue: true);
 
   static bool get autoExitFullscreen =>
       _setting.get(SettingBoxKey.enableAutoExit, defaultValue: true);
@@ -1139,7 +1139,7 @@ abstract final class Pref {
       _video.get(VideoBoxKey.cacheVideoFit, defaultValue: 1);
 
   static bool get continuePlayInBackground =>
-      _setting.get(SettingBoxKey.continuePlayInBackground, defaultValue: false);
+      _setting.get(SettingBoxKey.continuePlayInBackground, defaultValue: true);
 
   static bool get directExitOnBack =>
       _setting.get(SettingBoxKey.directExitOnBack, defaultValue: false);

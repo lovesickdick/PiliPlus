@@ -17,6 +17,7 @@ import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pb.dart'
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/video/play/url.dart' as http_model show Volume;
 import 'package:PiliPlus/pages/common/common_intro_controller.dart'
@@ -614,6 +615,11 @@ class AudioController extends GetxController
     );
   }
 
+  Future<void> reportShareForDailyTask() async {
+    if (!isLogin) return;
+    await UserHttp.shareVideo(aid: oid.toInt());
+  }
+
   void actionShareVideo(BuildContext context) {
     final audioUrl = isUgc
         ? '${HttpString.baseUrl}/video/${IdUtils.av2bv(oid.toInt())}'
@@ -628,6 +634,7 @@ class AudioController extends GetxController
             child: const Text('复制链接', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
+              reportShareForDailyTask();
               Utils.copyText(audioUrl);
             },
           ),
@@ -635,6 +642,7 @@ class AudioController extends GetxController
             child: const Text('其它app打开', style: TextStyle(fontSize: 14)),
             onPressed: () {
               Get.back();
+              reportShareForDailyTask();
               PiliAndroidHelper.openUrl(audioUrl);
             },
           ),
@@ -643,6 +651,7 @@ class AudioController extends GetxController
               child: const Text('分享视频', style: TextStyle(fontSize: 14)),
               onPressed: () {
                 Get.back();
+                reportShareForDailyTask();
                 if (audioItem.value case DetailItem(
                   :final arc,
                   :final owner,
@@ -660,6 +669,7 @@ class AudioController extends GetxController
               child: const Text('分享至动态', style: TextStyle(fontSize: 14)),
               onPressed: () {
                 Get.back();
+                reportShareForDailyTask();
                 if (audioItem.value case DetailItem(
                   :final arc,
                   :final owner,
@@ -684,6 +694,7 @@ class AudioController extends GetxController
               child: const Text('分享至消息', style: TextStyle(fontSize: 14)),
               onPressed: () {
                 Get.back();
+                reportShareForDailyTask();
                 if (audioItem.value case DetailItem(
                   :final arc,
                   :final owner,

@@ -11,6 +11,7 @@ import 'package:PiliPlus/models/common/msg/msg_unread_type.dart';
 import 'package:PiliPlus/models/common/nav_bar_config.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
+import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/mine/view.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
@@ -288,6 +289,18 @@ class MainController extends GetxController
     }
   }
 
+  /// 返回“我的”页或应用恢复时刷新每日任务进度。
+  void refreshDailyTaskIfMine() {
+    if (navigationBars.isEmpty ||
+        selectedIndex.value >= navigationBars.length ||
+        navigationBars[selectedIndex.value] != NavigationBarType.mine) {
+      return;
+    }
+    if (Get.isRegistered<MineController>()) {
+      Get.find<MineController>().queryDailyTaskProgress();
+    }
+  }
+
   void setIndex(int value) {
     feedBack();
 
@@ -304,6 +317,8 @@ class MainController extends GetxController
         checkUnread();
       } else if (currentNav == NavigationBarType.dynamics) {
         setDynCount();
+      } else if (currentNav == NavigationBarType.mine) {
+        refreshDailyTaskIfMine();
       }
     } else {
       int now = DateTime.now().millisecondsSinceEpoch;
@@ -314,7 +329,7 @@ class MainController extends GetxController
           () => switch (currentNav) {
             .home => homeController.showRefresh(),
             .dynamics => dynamicController.showRefresh(),
-            .mine => null,
+            .mine => refreshDailyTaskIfMine(),
           },
         );
       } else {

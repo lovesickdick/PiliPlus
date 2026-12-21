@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -15,8 +17,10 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
+import 'package:PiliPlus/pages/video/reply/widgets/comment_report_action_bar.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/controller.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -104,6 +108,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   late final VideoReplyReplyController controller;
   late final _tag = Utils.makeHeroTag('${widget.rpid}${widget.dialog}');
+  /// 多选状态作用域（本页独立，避免与视频评论区/对话面板互相覆盖）
+  final Object _reportSelectionScope = Object();
   @override
   ColorScheme get colorScheme => theme.colorScheme;
   late final bool isDialogue = widget.dialog != null;
@@ -122,6 +128,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   void initState() {
     super.initState();
+    CommentReportSelection.instance.enterScope(_reportSelectionScope);
     controller = Get.put(
       VideoReplyReplyController(
         hasRoot: widget.firstFloor != null,
@@ -138,6 +145,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   void dispose() {
     Get.delete<VideoReplyReplyController>(tag: _tag);
+    // 退出本页多选作用域，通知延后到微任务，避免卸载期间同步 notify 触发 setState
+    CommentReportSelection.instance.leaveScope(_reportSelectionScope);
     super.dispose();
   }
 
@@ -182,6 +191,12 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
             : child(),
         ),
       ),
+      const Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: CommentReportActionBar(),
+      ),
       ],
     );
   }
@@ -217,6 +232,14 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           ],
           Obx(
             () => _buildBody(controller.loadingState.value),
+          ),
+          // 多选模式底部操作条会遮挡列表末尾，补一段底部留白让最后一条可滚出
+          AnimatedBuilder(
+            animation: CommentReportSelection.instance,
+            builder: (context, _) =>
+                CommentReportSelection.instance.multiSelectMode
+                ? const SliverToBoxAdapter(child: SizedBox(height: 140))
+                : const SliverToBoxAdapter(child: SizedBox.shrink()),
           ),
         ],
       ),
@@ -308,6 +331,23 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
               ),
               color: colorScheme.outline,
               tooltip: '线程化展示',
+            ),
+            AnimatedBuilder(
+              animation: CommentReportSelection.instance,
+              builder: (context, _) {
+                final selection = CommentReportSelection.instance;
+                final on = selection.multiSelectMode;
+                return IconButton(
+                  visualDensity: .compact,
+                  onPressed: selection.toggleMultiSelectMode,
+                  icon: Icon(
+                    on ? Icons.check_circle : Icons.check_circle_outline,
+                    size: 22,
+                  ),
+                  color: on ? colorScheme.primary : colorScheme.outline,
+                  tooltip: on ? '退出多选' : '多选',
+                );
+              },
             ),
             Expanded(
               child: Obx(

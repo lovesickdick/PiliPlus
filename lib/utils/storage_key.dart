@@ -320,6 +320,18 @@ abstract final class SettingBoxKey {
       aiApiKey = 'aiApiKey',
       aiModel = 'aiModel',
       aiPolishPrompt = 'aiPolishPrompt';
+
+  // 评论批量举报（队列 / 限流状态 / 删除退避 / 开关 / 理由 / 一键举报黑名单）
+  static const String commentReportQueue = 'commentReportQueue',
+      commentReportLimitState = 'commentReportLimitState',
+      commentReportDeleteState = 'commentReportDeleteState',
+      commentReportEnabled = 'commentReportEnabled',
+      commentReportReasonType = 'commentReportReasonType',
+      commentReportReasonDesc = 'commentReportReasonDesc',
+      commentReportBlackMids = 'commentReportBlackMids',
+      commentReportConfig = 'commentReportConfig',
+      commentReportProgressTotal = 'commentReportProgressTotal',
+      commentReportProgressDone = 'commentReportProgressDone';
 }
 
 abstract final class LocalCacheKey {

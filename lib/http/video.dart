@@ -5,9 +5,11 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
+import 'package:PiliPlus/http/comment_report_result.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -844,7 +846,8 @@ abstract final class VideoHttp {
     }
   }
 
-  static Future<LoadingState<void>> replyDel({
+  /// 删除评论原始结果（返回 code/message 供批量删除分级与 -509 退避）
+  static Future<CommentReportApiResult> replyDelRaw({
     required int type, //replyType
     required int oid,
     required int rpid,
@@ -857,13 +860,33 @@ abstract final class VideoHttp {
         'rpid': rpid,
         'csrf': Accounts.main.csrf,
       },
-      options: Options(contentType: Headers.formUrlEncodedContentType),
+      options: Options(
+        contentType: Headers.formUrlEncodedContentType,
+        validateStatus: (status) =>
+            status != null && (status < 300 || status == 412),
+      ),
     );
-    if (res.data['code'] == 0) {
+    final parsed = parseCommentReportApiResult(res.data);
+    if (res.statusCode == 412) {
+      return CommentReportApiResult(
+        code: -412,
+        message: parsed.message.isEmpty ? 'HTTP 412' : parsed.message,
+      );
+    }
+    return parsed;
+  }
+
+  static Future<LoadingState<void>> replyDel({
+    required int type, //replyType
+    required int oid,
+    required int rpid,
+  }) async {
+    final result = await replyDelRaw(type: type, oid: oid, rpid: rpid);
+    if (result.code == 0) {
       GStorage.reply?.delete(rpid.toString());
       return const Success(null);
     } else {
-      return Error(res.data['message'] ?? '删除失败');
+      return Error(result.message.isEmpty ? '删除失败' : result.message);
     }
   }
 

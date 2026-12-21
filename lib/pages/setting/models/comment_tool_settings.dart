@@ -16,7 +16,7 @@ List<SettingsModel> get commentToolSettings => [
     subtitle: '发送时删除「起始符+名字+结束符」片段（含回复前缀与手动 @）',
     leading: Icon(Icons.text_format_outlined),
     setKey: SettingBoxKey.replyStripAtName,
-    defaultVal: false,
+    defaultVal: true,
   ),
   NormalModel(
     title: '截取名起始符',

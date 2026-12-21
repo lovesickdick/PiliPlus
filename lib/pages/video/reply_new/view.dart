@@ -15,7 +15,8 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
 import 'package:PiliPlus/http/ai_polish.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
-import 'package:PiliPlus/models/dynamics/result.dart' show FilePicModel;
+import 'package:PiliPlus/models/dynamics/result.dart'
+    show FilePicModel, PicModel;
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
@@ -38,9 +39,18 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide TextField;
 
 class ReplyPage extends CommonRichTextPubPage {
+  static List<PicModel>? pendingPics;
+
+  static List<PicModel>? takePendingPics() {
+    final pics = pendingPics;
+    pendingPics = null;
+    return pics;
+  }
+
   const ReplyPage({
     super.key,
     super.items,
+    super.pics,
     super.imageLengthLimit,
     super.onSave,
     required this.oid,

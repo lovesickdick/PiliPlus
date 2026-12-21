@@ -31,6 +31,7 @@ import 'package:PiliPlus/common/widgets/scroll_physics.dart'
 import 'package:PiliPlus/main.dart' show tmpPadding;
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/utils/cache_manager.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -43,7 +44,9 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -61,6 +64,7 @@ class GalleryViewer extends StatefulWidget {
     required this.sources,
     this.initIndex = 0,
     this.onPageChanged,
+    this.onAddToReply,
     this.tag = '',
   });
 
@@ -70,6 +74,7 @@ class GalleryViewer extends StatefulWidget {
   final List<SourceModel> sources;
   final int initIndex;
   final ValueChanged<int>? onPageChanged;
+  final ValueChanged<SourceModel>? onAddToReply;
   final String tag;
 
   @override
@@ -81,6 +86,7 @@ class _GalleryViewerState extends State<GalleryViewer>
   late Size _containerSize;
   late final int _quality;
   late final RxInt _currIndex;
+  late final RxInt _rotation;
   GlobalKey? _key;
   EdgeInsets? _padding;
 
@@ -135,6 +141,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     super.initState();
     _quality = Pref.previewQ;
     _currIndex = widget.initIndex.obs;
+    _rotation = 0.obs;
     final item = widget.sources[widget.initIndex];
     _playIfNeeded(item);
 
@@ -306,7 +313,10 @@ class _GalleryViewerState extends State<GalleryViewer>
         }
       }
     }
-    Timer(const Duration(milliseconds: 200), _currIndex.close);
+    Timer(const Duration(milliseconds: 200), () {
+      _currIndex.close();
+      _rotation.close();
+    });
     super.dispose();
     if (_hideSystemBar) {
       showSystemBar();
@@ -321,16 +331,16 @@ class _GalleryViewerState extends State<GalleryViewer>
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: .opaque,
-      onPointerDown: _onPointerDown,
-      child: Stack(
-        fit: .expand,
-        alignment: .center,
-        clipBehavior: .none,
-        children: [
-          ColoredBoxTransition(color: _opacityAnimation),
-          LayoutBuilder(
+    return Stack(
+      fit: .expand,
+      alignment: .center,
+      clipBehavior: .none,
+      children: [
+        ColoredBoxTransition(color: _opacityAnimation),
+        Listener(
+          behavior: .opaque,
+          onPointerDown: _onPointerDown,
+          child: LayoutBuilder(
             builder: (context, constraints) {
               _containerSize = constraints.biggest;
               return MatrixTransition(
@@ -344,21 +354,28 @@ class _GalleryViewerState extends State<GalleryViewer>
                     parent: tabBarScrollPhysics,
                   ),
                   itemCount: widget.sources.length,
-                  itemBuilder: _itemBuilder,
+                  itemBuilder: (context, index) => Obx(
+                    () => RotatedBox(
+                      quarterTurns: _rotation.value,
+                      child: _itemBuilder(context, index),
+                    ),
+                  ),
                   horizontalDragGestureRecognizer:
                       horizontalDragGestureRecognizer,
                 ),
               );
             },
           ),
-          _buildIndicator,
-        ],
-      ),
+        ),
+        _buildIndicator,
+        _buildBottomToolbar,
+        _buildTopBar,
+      ],
     );
   }
 
   Widget get _buildIndicator => Positioned(
-    bottom: 0,
+    bottom: _padding!.bottom + 52,
     left: 0,
     right: 0,
     child: IgnorePointer(
@@ -385,6 +402,148 @@ class _GalleryViewerState extends State<GalleryViewer>
     ),
   );
 
+  Widget get _buildTopBar => Positioned(
+    top: _padding!.top + 8,
+    right: 8,
+    child: _toolButton(
+      icon: Icons.close,
+      tooltip: '关闭',
+      onPressed: () => Get.back(),
+    ),
+  );
+
+  Widget get _buildBottomToolbar => Obx(() {
+    final item = widget.sources[_currIndex.value];
+    return Positioned(
+      bottom: _padding!.bottom + 8,
+      left: 8,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
+        ),
+        child: SingleChildScrollView(
+          scrollDirection: .horizontal,
+          child: Row(
+            mainAxisSize: .min,
+            children: [
+              if (item.sourceType != .fileImage)
+                _toolButton(
+                  icon: Icons.download,
+                  tooltip: '保存',
+                  onPressed: () => ImageUtils.downloadImg([item.url]),
+                ),
+              _toolButton(
+                icon: Icons.crop,
+                tooltip: '裁剪',
+                onPressed: _cropCurrent,
+              ),
+              _toolButton(
+                icon: Icons.rotate_right,
+                tooltip: '旋转',
+                onPressed: _rotateCurrent,
+              ),
+              if (item.sourceType != .fileImage)
+                _toolButton(
+                  icon: Icons.link,
+                  tooltip: '复制链接',
+                  onPressed: () => Utils.copyText(item.url),
+                ),
+              if (PlatformUtils.isMobile && item.sourceType != .fileImage)
+                _toolButton(
+                  icon: Icons.share,
+                  tooltip: '分享',
+                  onPressed: () => ImageUtils.onShareImg(item.url),
+                ),
+              if (widget.onAddToReply != null)
+                _toolButton(
+                  icon: Icons.reply,
+                  tooltip: '添加到回复',
+                  onPressed: _addCurrentToReply,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  });
+
+  Widget _toolButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20, color: Colors.white),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      padding: EdgeInsets.zero,
+      splashRadius: 20,
+    );
+  }
+
+  Future<void> _cropCurrent() async {
+    final item = widget.sources[_currIndex.value];
+    String? path;
+    if (item.sourceType == .fileImage) {
+      path = item.url;
+    } else {
+      SmartDialog.showLoading(msg: '正在准备图片');
+      try {
+        path = (await CacheManager.manager.getSingleFile(
+          item.url.http2https,
+        )).path;
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return;
+      } finally {
+        SmartDialog.dismiss();
+      }
+    }
+    if (!mounted || path.isEmpty) return;
+
+    final colorScheme = ColorScheme.of(context);
+    try {
+      final croppedFile = await ImageCropper.platform.cropImage(
+        sourcePath: path,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: '裁剪',
+            toolbarColor: colorScheme.secondaryContainer,
+            toolbarWidgetColor: colorScheme.onSecondaryContainer,
+            statusBarLight: colorScheme.isLight,
+          ),
+          IOSUiSettings(title: '裁剪'),
+        ],
+      );
+      if (!mounted || croppedFile == null) return;
+      setState(() {
+        widget.sources[_currIndex.value] = SourceModel(
+          sourceType: .fileImage,
+          url: croppedFile.path,
+          width: item.width,
+          height: item.height,
+        );
+        _rotation.value = 0;
+      });
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+    }
+  }
+
+  void _rotateCurrent() {
+    _rotation.value = (_rotation.value + 1) % 4;
+  }
+
+  void _addCurrentToReply() {
+    final callback = widget.onAddToReply;
+    if (callback == null) return;
+    final item = widget.sources[_currIndex.value];
+    Get.back();
+    callback(item);
+  }
+
   void _playIfNeeded(SourceModel item) {
     if (item.sourceType == .livePhoto) {
       if (_player != null) {
@@ -400,6 +559,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     _player?.pause();
     _playIfNeeded(widget.sources[index]);
     _currIndex.value = index;
+    _rotation.value = 0;
     widget.onPageChanged?.call(index);
   }
 

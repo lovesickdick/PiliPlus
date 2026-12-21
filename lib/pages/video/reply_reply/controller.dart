@@ -201,6 +201,7 @@ class VideoReplyReplyController extends ReplyController
             replyType: replyType,
             replyItem: replyItem,
             items: savedReplies[key],
+            pics: ReplyPage.takePendingPics(),
             onSave: (reply) {
               if (reply.isEmpty) {
                 savedReplies.remove(key);

@@ -10,6 +10,7 @@ import 'package:PiliPlus/models/user/info.dart';
 import 'package:PiliPlus/models/user/stat.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/data.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
+import 'package:PiliPlus/models_new/daily_task/data.dart';
 import 'package:PiliPlus/models_new/history/data.dart';
 import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/models_new/later/data.dart';
@@ -38,6 +39,9 @@ class MineController extends GetxController with AccountMixin {
   final Rx<UserInfoData> userInfo = UserInfoData().obs;
   // 用户状态 动态、关注、粉丝
   final Rx<UserStat> userStat = const UserStat().obs;
+  // 每日任务进度 投币、观看、转发
+  final Rx<LoadingState<DailyTaskData>> dailyTaskState =
+      LoadingState.loading().obs;
 
   final Rx<ThemeType> themeType = Pref.themeType.obs;
 
@@ -149,6 +153,7 @@ class MineController extends GetxController with AccountMixin {
       }
     }
     queryUserStatOwner();
+    queryDailyTaskProgress();
   }
 
   void _onLogoutMain() => Accounts.deleteAll({Accounts.main});
@@ -157,6 +162,16 @@ class MineController extends GetxController with AccountMixin {
     final res = await UserHttp.userStatOwner();
     if (res case Success(:final response)) {
       userStat.value = response;
+    }
+  }
+
+  Future<void> queryDailyTaskProgress() async {
+    dailyTaskState.value = LoadingState.loading();
+    final res = await UserHttp.dailyTaskProgress();
+    if (res case Success(:final response)) {
+      dailyTaskState.value = Success(response);
+    } else if (res case Error(:final errMsg, :final code)) {
+      dailyTaskState.value = Error(errMsg, code: code);
     }
   }
 
@@ -317,6 +332,7 @@ class MineController extends GetxController with AccountMixin {
     } else {
       userInfo.value = UserInfoData();
       userStat.value = const UserStat();
+      dailyTaskState.value = LoadingState.loading();
       tabCtr().forEach(
         (ctr) => ctr.loadingState.value = LoadingState.loading(),
       );

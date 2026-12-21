@@ -48,6 +48,7 @@ abstract final class PageUtils {
     required List<SourceModel> imgList,
     int? quality,
     ValueChanged<int>? onPageChanged,
+    ValueChanged<SourceModel>? onAddToReply,
     String tag = '',
   }) {
     return Get.key.currentState!.push<void>(
@@ -57,6 +58,7 @@ abstract final class PageUtils {
           initIndex: initialPage,
           quality: quality ?? GlobalData().imgQuality,
           onPageChanged: onPageChanged,
+          onAddToReply: onAddToReply,
           tag: tag,
         ),
       ),

@@ -66,6 +66,16 @@ abstract class CommonIntroController extends GetxController
 
   void actionShareVideo(BuildContext context);
 
+  /// 通知 B 站分享视频，完成每日分享任务。
+  Future<void> reportShareForDailyTask() async {
+    if (!isLogin) return;
+    if (bvid.isNotEmpty) {
+      await UserHttp.shareVideo(bvid: bvid);
+    } else {
+      await UserHttp.shareVideo(aid: aid);
+    }
+  }
+
   void onChangeEpisode(BaseEpisodeItem episode);
 
   // 同时观看

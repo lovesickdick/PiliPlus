@@ -115,7 +115,7 @@ List<SettingsModel> get replySettings => [
     subtitle: '仅评论区，按用户名匹配替换头像框',
     leading: const Icon(Icons.account_circle_outlined),
     setKey: SettingBoxKey.enableAvatarFrame,
-    defaultVal: false,
+    defaultVal: true,
     onChanged: (value) => AvatarFrameUtils.init(),
   ),
   SwitchModel(
@@ -144,7 +144,7 @@ List<SettingsModel> get replySettings => [
     subtitle: '展示评论区搜索关键词',
     leading: const Icon(Icons.search_outlined),
     setKey: SettingBoxKey.enableWordRe,
-    defaultVal: false,
+    defaultVal: true,
     onChanged: (value) => ReplyItemGrpc.enableWordRe = value,
   ),
   const SwitchModel(

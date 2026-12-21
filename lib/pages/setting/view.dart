@@ -6,6 +6,7 @@ import 'package:PiliPlus/http/login.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/about/view.dart';
 import 'package:PiliPlus/pages/auto_reply_bot/auto_reply_bot_page.dart';
+import 'package:PiliPlus/pages/comment_report/comment_report_setting_page.dart';
 import 'package:PiliPlus/pages/login/controller.dart';
 import 'package:PiliPlus/pages/setting/common_setting.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
@@ -109,6 +110,11 @@ class _SettingPageState extends State<SettingPage> {
       icon: Icon(Icons.smart_toy_outlined),
     ),
     _SettingsModel(
+      type: .commentReportSetting,
+      subtitle: '队列、限流、理由、一键举报黑',
+      icon: Icon(Icons.flag_outlined),
+    ),
+    _SettingsModel(
       type: .about,
       icon: Icon(Icons.info_outline),
     ),
@@ -150,6 +156,9 @@ class _SettingPageState extends State<SettingPage> {
                       .autoReplyBotSetting => const AutoReplyBotPage(
                         showAppBar: false,
                       ),
+                      .commentReportSetting => const CommentReportSettingPage(
+                        showAppBar: false,
+                      ),
                       .about => const AboutPage(showAppBar: false),
                       _ => CommonSetting(settingType: _type, showAppBar: false),
                     },
@@ -172,6 +181,7 @@ class _SettingPageState extends State<SettingPage> {
         () => switch (type) {
           .webdavSetting => const WebDavSettingPage(),
           .autoReplyBotSetting => const AutoReplyBotPage(),
+          .commentReportSetting => const CommentReportSettingPage(),
           .about => const AboutPage(),
           _ => CommonSetting(settingType: type),
         },

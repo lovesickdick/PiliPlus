@@ -4,6 +4,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/user/info.dart';
 import 'package:PiliPlus/models/user/stat.dart';
 import 'package:PiliPlus/models_new/coin_log/data.dart';
+import 'package:PiliPlus/models_new/daily_task/data.dart';
 import 'package:PiliPlus/models_new/follow/data.dart';
 import 'package:PiliPlus/models_new/history/data.dart';
 import 'package:PiliPlus/models_new/later/data.dart';
@@ -189,6 +190,27 @@ abstract final class UserHttp {
       SmartDialog.showToast(res.data['message'].toString());
       return const Error(null);
     }
+  }
+
+  /// 分享视频，用于完成每日分享任务。
+  static Future<LoadingState<void>> shareVideo({
+    Object? aid,
+    Object? bvid,
+  }) async {
+    assert(aid != null || bvid != null);
+    final res = await Request().post(
+      Api.shareVideo,
+      queryParameters: {'csrf': Accounts.main.csrf},
+      data: {
+        'aid': ?aid,
+        'bvid': ?bvid,
+      },
+      options: Options(contentType: Headers.formUrlEncodedContentType),
+    );
+    if (DailyTaskData.parseCode(res.data['code']) == 0) {
+      return const Success(null);
+    }
+    return Error(res.data['message']?.toString());
   }
 
   // 移除已观看
@@ -464,6 +486,32 @@ abstract final class UserHttp {
     } else {
       return Error(res.data['message']);
     }
+  }
+
+  /// 每日任务进度：观看、分享来自奖励状态接口；投币数量优先取实时投币经验接口。
+  static Future<LoadingState<DailyTaskData>> dailyTaskProgress() async {
+    final rewardRes = await Request().get(Api.dailyExpReward);
+    if (DailyTaskData.parseCode(rewardRes.data['code']) != 0) {
+      return Error(rewardRes.data['message']?.toString());
+    }
+    final rewardData = rewardRes.data['data'];
+    if (rewardData is! Map) {
+      return const Error('每日任务状态解析失败');
+    }
+
+    num? coinExp;
+    final coinExpRes = await Request().get(Api.dailyCoinExp);
+    if (DailyTaskData.parseCode(coinExpRes.data['code']) == 0 &&
+        coinExpRes.data['number'] != null) {
+      coinExp = DailyTaskData.parseNum(coinExpRes.data['number']);
+    }
+
+    return Success(
+      DailyTaskData.fromRewardJson(
+        Map<String, dynamic>.from(rewardData),
+        coinExp: coinExp,
+      ),
+    );
   }
 
   static Future<LoadingState<CoinLogData>> coinLog() async {

@@ -15,6 +15,9 @@ import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/text_ellipsis/text_ellipsis.dart';
 import 'package:PiliPlus/common/widgets/text_more/text_more.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
+import 'package:PiliPlus/models/common/image_preview_type.dart';
+import 'package:PiliPlus/models/dynamics/result.dart'
+    show FilePicModel, OpusPicModel;
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo, ReplyControl, Content, Url, ReplyControl_VoteOption, Emote;
 import 'package:PiliPlus/grpc/reply.dart';
@@ -27,14 +30,18 @@ import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/pages/save_panel/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_threaded_indent_box.dart';
+import 'package:PiliPlus/pages/video/reply_new/view.dart' show ReplyPage;
 import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/avatar_frame_utils.dart';
 import 'package:PiliPlus/utils/ban_word.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
+import 'package:PiliPlus/utils/comment_report_utils.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
@@ -400,7 +407,14 @@ Widget _morePanelLayout({
             ),
           ),
         ),
-        ...items,
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: items,
+            ),
+          ),
+        ),
       ],
     ),
   );
@@ -421,6 +435,7 @@ class ReplyItemGrpc extends StatelessWidget {
     this.getReplyChain,
     this.getTag,
     this.onViewImage,
+    this.onAddToReply,
     this.onCheckReply,
     this.onToggleTop,
 
@@ -441,6 +456,7 @@ class ReplyItemGrpc extends StatelessWidget {
   final ValueGetter<Iterable<ReplyInfo>>? getReplyChain;
   final ValueGetter<String>? getTag;
   final VoidCallback? onViewImage;
+  final ValueChanged<SourceModel>? onAddToReply;
   final ValueChanged<ReplyInfo>? onCheckReply;
   final ValueChanged<ReplyInfo>? onToggleTop;
 
@@ -472,36 +488,51 @@ class ReplyItemGrpc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final colorScheme = ColorScheme.of(context);
-      final passed = ReplyUtils.checkResults[replyItem.id.toInt()];
-
-      final Widget child = reason != null
-          ? _buildPlaceholder(context, colorScheme)
-          : _buildCommon(
-              context,
-              colorScheme,
-              checkPassed: passed == true,
-              checkFailed: passed == false,
-            );
-
-      // 移动端始终有评论区壁纸（未自定义时用内置默认壁纸），文字需加阴影保证可读性
-      if (!PlatformUtils.isMobile) {
-        return child;
+    // 一键举报黑：命中名单的评论在加载/动态加载（build）时自动加入举报队列
+    if (reason == null) {
+      final service = CommentReportService.instance;
+      if (service.isBlackMid(replyItem.mid.toInt())) {
+        service.enqueueAuto(commentReportItemFromReply(replyItem));
       }
-      return DefaultTextStyle(
-        style: DefaultTextStyle.of(context).style.copyWith(
-              shadows: const [
-                Shadow(
-                  offset: Offset(0.5, 0.5),
-                  blurRadius: 2,
-                  color: Color(0x99000000),
-                ),
-              ],
-            ),
-        child: child,
-      );
-    });
+      for (final sub in replyItem.replies) {
+        if (service.isBlackMid(sub.mid.toInt())) {
+          service.enqueueAuto(commentReportItemFromReply(sub));
+        }
+      }
+    }
+    return AnimatedBuilder(
+      animation: CommentReportSelection.instance,
+      builder: (context, _) => Obx(() {
+        final colorScheme = ColorScheme.of(context);
+        final passed = ReplyUtils.checkResults[replyItem.id.toInt()];
+
+        final Widget child = reason != null
+            ? _buildPlaceholder(context, colorScheme)
+            : _buildCommon(
+                context,
+                colorScheme,
+                checkPassed: passed == true,
+                checkFailed: passed == false,
+              );
+
+        // 移动端始终有评论区壁纸（未自定义时用内置默认壁纸），文字需加阴影保证可读性
+        if (!PlatformUtils.isMobile) {
+          return child;
+        }
+        return DefaultTextStyle(
+          style: DefaultTextStyle.of(context).style.copyWith(
+                shadows: const [
+                  Shadow(
+                    offset: Offset(0.5, 0.5),
+                    blurRadius: 2,
+                    color: Color(0x99000000),
+                  ),
+                ],
+              ),
+          child: child,
+        );
+      }),
+    );
   }
 
   Widget _buildPlaceholder(BuildContext context, ColorScheme colorScheme) {
@@ -546,35 +577,60 @@ class ReplyItemGrpc extends StatelessWidget {
   }) {
     final replyControl = replyItem.replyControl;
     final noPad = replyLevel == 0 || depth >= 0;
+    final selection = CommentReportSelection.instance;
+    final multiSelect = selection.multiSelectMode;
+    final reportItem = multiSelect
+        ? commentReportItemFromReply(replyItem)
+        : null;
+    Widget content = _replyContentLayout(
+      noPad: noPad,
+      header: _buildHeader(context, colorScheme),
+      voteOption: replyControl.hasVoteOption()
+          ? _buildVoteOption(colorScheme, replyControl.voteOption)
+          : null,
+      message: _buildMessageWidget(
+        context,
+        colorScheme,
+        replyControl,
+        checkPassed: checkPassed,
+        checkFailed: checkFailed,
+      ),
+      pictures: _buildPictures(),
+      actions: replyLevel == 0
+          ? null
+          : _buttonAction(context, colorScheme, replyControl, noPad),
+      subReplies: replyLevel == 1 && replyItem.count > Int64.ZERO
+          ? _replyItemRow(context, colorScheme, replyItem.replies)
+          : null,
+    );
+    if (multiSelect && reportItem != null) {
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4, top: 2),
+            child: Checkbox(
+              value: selection.isSelected(reportItem),
+              onChanged: (_) => selection.toggleItem(reportItem),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+          Expanded(child: content),
+        ],
+      );
+    }
     return _replyItemLayout(
       context: context,
       depth: depth,
       needDivider: needDivider,
-      onTap: replyReply == null ? null : () => replyReply!(replyItem, null),
+      onTap: multiSelect
+          ? () => selection.toggleItem(reportItem!)
+          : (replyReply == null ? null : () => replyReply!(replyItem, null)),
       onLongPress: replyLevel == 0 ? null : () => _showMore(context),
       onTapLine: toggleCollapse,
       onScrollLeft: onScrollLeft,
-      content: _replyContentLayout(
-        noPad: noPad,
-        header: _buildHeader(context, colorScheme),
-        voteOption: replyControl.hasVoteOption()
-            ? _buildVoteOption(colorScheme, replyControl.voteOption)
-            : null,
-        message: _buildMessageWidget(
-          context,
-          colorScheme,
-          replyControl,
-          checkPassed: checkPassed,
-          checkFailed: checkFailed,
-        ),
-        pictures: _buildPictures(),
-        actions: replyLevel == 0
-            ? null
-            : _buttonAction(context, colorScheme, replyControl, noPad),
-        subReplies: replyLevel == 1 && replyItem.count > Int64.ZERO
-            ? _replyItemRow(context, colorScheme, replyItem.replies)
-            : null,
-      ),
+      content: content,
     );
   }
 
@@ -809,6 +865,23 @@ class ReplyItemGrpc extends StatelessWidget {
           )
           .toList(),
       onViewImage: onViewImage,
+      onAddToReply: (source) {
+        if (onReply == null) {
+          SmartDialog.showToast('当前页面不支持添加图片到回复');
+          return;
+        }
+        final pic = switch (source.sourceType) {
+          SourceType.fileImage => FilePicModel(path: source.url),
+          _ => OpusPicModel(
+            url: source.url,
+            width: source.width,
+            height: source.height,
+          ),
+        };
+        ReplyPage.pendingPics = [pic];
+        Get.back();
+        onReply!(replyItem);
+      },
     );
   }
 
@@ -986,62 +1059,87 @@ class ReplyItemGrpc extends StatelessWidget {
       ),
     );
 
-    return InkWell(
-      borderRadius: borderRadius,
-      onTap: () => replyReply?.call(replyItem, childReply.id.toInt()),
-      onLongPress: showMore,
-      onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
-      child: Padding(
-        padding: padding,
-        child: TextEllipsis.rich(
-          style: TextStyle(
-            height: 1.6,
-            fontSize: 14,
-            color: colorScheme.onSurface.withValues(alpha: 0.85),
-          ),
-          overflow: TextOverflow.ellipsis,
-          maxLines: 2,
-          TextSpan(
-            children: [
-              TextSpan(
-                text: childReply.member.name,
-                style: TextStyle(color: colorScheme.primary),
-                recognizer: NoDeadlineTapGestureRecognizer()
-                  ..onTap = () {
-                    feedBack();
-                    Get.toNamed(
-                      '/member?mid=${childReply.member.mid}',
-                    );
-                  },
-              ),
-              if (childReply.mid == upMid) ...[
-                const TextSpan(text: ' '),
-                const WidgetSpan(
-                  alignment: .middle,
-                  child: PBadge(
-                    text: 'UP',
-                    size: .small,
-                    isStack: false,
-                    fontSize: 9,
-                    textScaleFactor: 1,
-                  ),
+    final selection = CommentReportSelection.instance;
+    final multiSelect = selection.multiSelectMode;
+    final reportItem = multiSelect
+        ? commentReportItemFromReply(childReply)
+        : null;
+    final Widget body = Padding(
+      padding: padding,
+      child: TextEllipsis.rich(
+        style: TextStyle(
+          height: 1.6,
+          fontSize: 14,
+          color: colorScheme.onSurface.withValues(alpha: 0.85),
+        ),
+        overflow: TextOverflow.ellipsis,
+        maxLines: 2,
+        TextSpan(
+          children: [
+            TextSpan(
+              text: childReply.member.name,
+              style: TextStyle(color: colorScheme.primary),
+              recognizer: NoDeadlineTapGestureRecognizer()
+                ..onTap = () {
+                  feedBack();
+                  Get.toNamed(
+                    '/member?mid=${childReply.member.mid}',
+                  );
+                },
+            ),
+            if (childReply.mid == upMid) ...[
+              const TextSpan(text: ' '),
+              const WidgetSpan(
+                alignment: .middle,
+                child: PBadge(
+                  text: 'UP',
+                  size: .small,
+                  isStack: false,
+                  fontSize: 9,
+                  textScaleFactor: 1,
                 ),
-                const TextSpan(text: ' '),
-              ],
-              if (childReply.root == childReply.parent)
-                const TextSpan(text: ': ')
-              else if (childReply.mid != upMid)
-                const TextSpan(text: ' '),
-              _buildMessage(
-                context,
-                colorScheme,
-                childReply.content,
-                childReply.replyControl,
               ),
+              const TextSpan(text: ' '),
             ],
-          ),
+            if (childReply.root == childReply.parent)
+              const TextSpan(text: ': ')
+            else if (childReply.mid != upMid)
+              const TextSpan(text: ' '),
+            _buildMessage(
+              context,
+              colorScheme,
+              childReply.content,
+              childReply.replyControl,
+            ),
+          ],
         ),
       ),
+    );
+
+    return InkWell(
+      borderRadius: borderRadius,
+      onTap: multiSelect
+          ? () => selection.toggleItem(reportItem!)
+          : () => replyReply?.call(replyItem, childReply.id.toInt()),
+      onLongPress: showMore,
+      onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
+      child: multiSelect && reportItem != null
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 2),
+                  child: Checkbox(
+                    value: selection.isSelected(reportItem),
+                    onChanged: (_) => selection.toggleItem(reportItem),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+                Expanded(child: body),
+              ],
+            )
+          : body,
     );
   }
 
@@ -1516,6 +1614,7 @@ class ReplyItemGrpc extends StatelessWidget {
                   final res = await ReplyHttp.report(
                     rpid: rpid,
                     oid: oid,
+                    type: item.type.toInt(),
                     reasonType: reasonType,
                     reasonDesc: reasonDesc,
                     banUid: banUid,
@@ -1530,6 +1629,59 @@ class ReplyItemGrpc extends StatelessWidget {
             minLeadingWidth: 0,
             leading: Icon(Icons.error_outline, color: errorColor, size: 19),
             title: Text('举报', style: style.copyWith(color: errorColor)),
+          ),
+        ListTile(
+          onTap: () {
+            Get.back();
+            final reportItem = commentReportItemFromReply(item);
+            final added = CommentReportService.instance.addItem(
+              rpid: reportItem.rpid,
+              oid: reportItem.oid,
+              type: reportItem.type,
+              mid: reportItem.mid,
+              content: reportItem.content,
+              sourceUrl: reportItem.sourceUrl,
+            );
+            SmartDialog.showToast(added ? '已加入举报队列' : '该评论已在举报队列中');
+          },
+          minLeadingWidth: 0,
+          leading: const Icon(Icons.playlist_add, size: 19),
+          title: Text('加入举报队列', style: style),
+        ),
+        ListTile(
+          onTap: () {
+            Get.back();
+            final mid = item.mid.toInt();
+            if (mid <= 0) {
+              SmartDialog.showToast('该评论用户无效');
+              return;
+            }
+            Pref.setBlackMid(mid);
+            onDelete?.call();
+            SmartDialog.showToast('已加入批量屏蔽');
+          },
+          minLeadingWidth: 0,
+          leading: const Icon(Icons.block, size: 19),
+          title: Text('加入批量屏蔽', style: style),
+        ),
+        if (CommentReportSelection.instance.multiSelectMode)
+          ListTile(
+            onTap: () {
+              Get.back();
+              final mid = item.mid.toInt();
+              if (mid <= 0) {
+                SmartDialog.showToast('该评论用户无效');
+                return;
+              }
+              final reportItem = commentReportItemFromReply(item);
+              final service = CommentReportService.instance;
+              service.addBlackMid(mid);
+              service.enqueueAuto(reportItem);
+              SmartDialog.showToast('已加入一键举报黑并加入举报队列');
+            },
+            minLeadingWidth: 0,
+            leading: Icon(Icons.person_off, color: errorColor, size: 19),
+            title: Text('一键举报黑', style: style.copyWith(color: errorColor)),
           ),
         if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
           ListTile(
