@@ -41,7 +41,7 @@ class MineController extends GetxController with AccountMixin {
   final Rx<UserStat> userStat = const UserStat().obs;
   // 每日任务进度 投币、观看、转发
   final Rx<LoadingState<DailyTaskData>> dailyTaskState =
-      LoadingState.loading().obs;
+      LoadingState<DailyTaskData>.loading().obs;
 
   final Rx<ThemeType> themeType = Pref.themeType.obs;
 
