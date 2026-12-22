@@ -367,18 +367,13 @@ class MyApp extends StatelessWidget {
         child: child,
       );
     }
-    // 全局底部悬浮条：外层 Positioned 保证是 Stack 的直接子级；
-    // 关闭态由 CommentReportBar 自身返回 SizedBox.shrink()，零占用。
+    // 全局底部状态条：由 CommentReportBar 自身返回 Positioned（可拖动定位），
+    // 外层不再包 Positioned；未显示时返回 0 尺寸占位，零占用。
     return Stack(
       fit: StackFit.expand,
       children: [
         child!,
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: CommentReportBar(),
-        ),
+        const CommentReportBar(),
       ],
     );
   }

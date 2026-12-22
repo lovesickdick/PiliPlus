@@ -1,10 +1,13 @@
-// 评论批量举报·全局底部悬浮条
-// 仅在举报模式开启（CommentReportService.isRunning）时渲染；
-// 关闭态零占用（SizedBox.shrink），不渲染任何按钮，不遮挡主界面与导航栏。
-// 挂载于 MyApp._builder 的全局 Stack 内（外层 Positioned 定位），本组件自身不返回 Positioned。
-// 开启入口在设置页 CommentReportSettingPage，全局浮层只提供运行中的状态与停止/理由/补充说明。
+// 评论批量举报·全局可拖动状态条
+// 显示条件：评论区多选模式开启（准备举报）或举报运行中（含重启续跑）。
+// 进入多选模式自动开启举报；状态条自带 开启/停止 按钮，不需要去设置页单独开关。
+// 折叠态：缩成约 300×44 的可拖动胶囊，不再占满底部；展开态：可拖动面板，显示完整控件。
+// 挂载于 MyApp._builder 的全局 Stack 内，由本组件自身返回 Positioned（可拖动定位）。
+
+import 'dart:math' as math;
 
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/comment_report_reason.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -19,8 +22,13 @@ class CommentReportBar extends StatefulWidget {
 
 class _CommentReportBarState extends State<CommentReportBar> {
   final TextEditingController _descController = TextEditingController();
+  final GlobalKey _barKey = GlobalKey();
   bool _collapsed = false;
   bool _syncScheduled = false;
+
+  /// 状态条左上/左下定位（拖动后记录；null 表示默认左下角）
+  double? _left;
+  double? _bottom;
 
   CommentReportService get _service => CommentReportService.instance;
 
@@ -53,17 +61,70 @@ class _CommentReportBarState extends State<CommentReportBar> {
     });
   }
 
+  void _toggleRun() {
+    if (_service.isRunning) {
+      _service.stop();
+      SmartDialog.showToast('已停止批量举报');
+    } else {
+      _service.start();
+      SmartDialog.showToast('已开启批量举报');
+    }
+  }
+
+  void _toggleCollapsed() {
+    setState(() => _collapsed = !_collapsed);
+    SmartDialog.showToast(_collapsed ? '已收起为可拖动胶囊' : '已展开举报状态条');
+  }
+
+  /// 拖动移动状态条（限制在屏幕范围内）
+  void _dragBy(Offset delta) {
+    final box = _barKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final screen = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
+    final size = box.size;
+    final curLeft = _left ?? 8.0;
+    final curBottom = _bottom ?? (8.0 + pad.bottom);
+    final maxLeft = math.max(0.0, screen.width - size.width);
+    final maxBottom = math.max(0.0, screen.height - size.height);
+    setState(() {
+      _left = (curLeft - delta.dx).clamp(0.0, maxLeft).toDouble();
+      _bottom = (curBottom - delta.dy).clamp(0.0, maxBottom).toDouble();
+    });
+  }
+
+  static final ButtonStyle _compactButtonStyle = TextButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    minimumSize: const Size(0, 32),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+  );
+
   @override
   Widget build(BuildContext context) {
     final service = _service;
+    final selection = CommentReportSelection.instance;
     return AnimatedBuilder(
-      animation: service,
+      animation: Listenable.merge([service, selection]),
       builder: (context, _) {
-        // 关闭态必须零占用：不渲染任何可见控件，绝不遮挡主界面与导航栏。
-        if (!service.isRunning) {
-          return const SizedBox.shrink();
+        // 多选模式（准备举报）或举报运行中才显示；其余状态零占用
+        if (!selection.multiSelectMode && !service.isRunning) {
+          return const Positioned(
+            left: 0,
+            bottom: 0,
+            child: SizedBox.shrink(),
+          );
         }
         final colorScheme = ColorScheme.of(context);
+        final media = MediaQuery.of(context);
+        final screenWidth = media.size.width;
+        final padBottom = media.padding.bottom;
+        final width = _collapsed
+            ? math.min(screenWidth - 16, 300.0)
+            : math.min(screenWidth - 16, 420.0);
+        final maxLeft = math.max(0.0, screenWidth - width);
+        final left = (_left ?? 8.0).clamp(0.0, maxLeft).toDouble();
+        final bottom = (_bottom ?? (8.0 + padBottom)).clamp(0.0, 1e6).toDouble();
         final reasons = CommentReportReasons.all;
         final reasonType = reasons.containsKey(service.reasonType)
             ? service.reasonType
@@ -82,130 +143,230 @@ class _CommentReportBarState extends State<CommentReportBar> {
         final last = service.lastResult;
         final freq = _freqLabel(service);
 
-        return Material(
-          color: Colors.transparent,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: Material(
-                elevation: 4,
-                color: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LinearProgressIndicator(
-                        value: service.progress,
-                        minHeight: 4,
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '队列 ${service.totalCount} · 进度 '
-                              '${service.progressDone}/${service.progressTotal} · '
-                              '今日 ${service.dailyCount}/${service.dailyLimit}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              final next = !_collapsed;
-                              setState(() => _collapsed = next);
-                              SmartDialog.showToast(
-                                next ? '已收起举报悬浮条' : '已展开举报悬浮条',
-                              );
-                            },
-                            child: Text(_collapsed ? '展开' : '收起'),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              service.stop();
-                              SmartDialog.showToast('已停止批量举报');
-                            },
-                            child: const Text('停止'),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        '状态：$status$freq',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (!_collapsed) ...[
-                        if (last != null)
-                          Text(
-                            '上次结果：rpid ${last.rpid} '
-                            '${_outcomeLabel(last.outcome)} ${last.message}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            DropdownButton<int>(
-                              value: reasonType,
-                              hint: const Text('举报理由'),
-                              isDense: true,
-                              items: reasonItems,
-                              onChanged: (value) {
-                                if (value == null) return;
-                                service.setReasonType(value);
-                                SmartDialog.showToast(
-                                  '已选择举报理由：${reasons[value] ?? value}',
-                                );
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: SizedBox(
-                                height: 34,
-                                child: TextField(
-                                  controller: _descController,
-                                  decoration: InputDecoration(
-                                    hintText: '补充说明（可选）',
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 6,
-                                    ),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                  onChanged: service.setReasonDesc,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
+        return Positioned(
+          left: left,
+          bottom: bottom,
+          child: KeyedSubtree(
+            key: _barKey,
+            child: _collapsed
+                ? _buildCollapsed(
+                    colorScheme,
+                    service,
+                    width,
+                    status,
+                    freq,
+                  )
+                : _buildExpanded(
+                    colorScheme,
+                    service,
+                    width,
+                    reasons,
+                    reasonType,
+                    reasonItems,
+                    status,
+                    freq,
+                    last,
                   ),
-                ),
-              ),
-            ),
           ),
         );
       },
+    );
+  }
+
+  /// 折叠态：约 300×44 的可拖动胶囊，只保留进度环、摘要、展开、开启/停止
+  Widget _buildCollapsed(
+    ColorScheme colorScheme,
+    CommentReportService service,
+    double width,
+    String status,
+    String freq,
+  ) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanUpdate: (details) => _dragBy(details.delta),
+      child: SizedBox(
+        width: width,
+        height: 44,
+        child: Material(
+          elevation: 4,
+          color: colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(22),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12, right: 4),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    value: service.progress,
+                    strokeWidth: 2.5,
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '举报 ${service.progressDone}/${service.progressTotal} · '
+                    '${service.isRunning ? '运行中' : '已停止'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  style: _compactButtonStyle,
+                  onPressed: _toggleCollapsed,
+                  child: const Text('展开'),
+                ),
+                TextButton(
+                  style: _compactButtonStyle,
+                  onPressed: _toggleRun,
+                  child: Text(service.isRunning ? '停止' : '开启'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 展开态：可拖动面板（左侧把手拖动），进度/统计/状态/上次结果/理由/补充说明/收起/开启停止
+  Widget _buildExpanded(
+    ColorScheme colorScheme,
+    CommentReportService service,
+    double width,
+    Map<int, String> reasons,
+    int? reasonType,
+    List<DropdownMenuItem<int>> reasonItems,
+    String status,
+    String freq,
+    CommentReportLastResult? last,
+  ) {
+    return SizedBox(
+      width: width,
+      child: Material(
+        elevation: 4,
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(value: service.progress, minHeight: 4),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanUpdate: (details) => _dragBy(details.delta),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 4,
+                      ),
+                      child: Icon(
+                        Icons.drag_indicator,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      '队列 ${service.totalCount} · 进度 '
+                      '${service.progressDone}/${service.progressTotal} · '
+                      '今日 ${service.dailyCount}/${service.dailyLimit}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: _compactButtonStyle,
+                    onPressed: _toggleCollapsed,
+                    child: const Text('收起'),
+                  ),
+                  TextButton(
+                    style: _compactButtonStyle,
+                    onPressed: _toggleRun,
+                    child: Text(service.isRunning ? '停止' : '开启'),
+                  ),
+                ],
+              ),
+              Text(
+                '状态：$status$freq',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (last != null)
+                Text(
+                  '上次结果：rpid ${last.rpid} '
+                  '${_outcomeLabel(last.outcome)} ${last.message}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  DropdownButton<int>(
+                    value: reasonType,
+                    hint: const Text('举报理由'),
+                    isDense: true,
+                    items: reasonItems,
+                    onChanged: (value) {
+                      if (value == null) return;
+                      service.setReasonType(value);
+                      SmartDialog.showToast(
+                        '已选择举报理由：${reasons[value] ?? value}',
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 34,
+                      child: TextField(
+                        controller: _descController,
+                        decoration: InputDecoration(
+                          hintText: '补充说明（可选）',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onChanged: service.setReasonDesc,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

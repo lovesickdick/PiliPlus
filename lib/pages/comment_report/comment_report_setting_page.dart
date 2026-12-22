@@ -146,24 +146,16 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
             children: [
-              _section('运行状态'),
-              SwitchListTile(
-                title: const Text('开启批量举报'),
+              _section('运行状态（进入评论区多选模式自动开启）'),
+              ListTile(
+                dense: true,
+                title: Text(service.isRunning ? '批量举报运行中' : '批量举报未开启'),
                 subtitle: Text(
                   '队列 ${service.totalCount} 条，待处理 ${service.pendingCount} 条，'
                   '失败 ${service.failedCount} 条，今日 '
-                  '${service.dailyCount}/${service.dailyLimit}',
+                  '${service.dailyCount}/${service.dailyLimit}；'
+                  '开启评论区多选会自动开启举报并显示底部状态条，状态条上可开启/停止',
                 ),
-                value: service.isRunning,
-                onChanged: (v) {
-                  if (v) {
-                    service.start();
-                    SmartDialog.showToast('已开启批量举报');
-                  } else {
-                    service.stop();
-                    SmartDialog.showToast('已停止批量举报');
-                  }
-                },
               ),
               ListTile(
                 dense: true,

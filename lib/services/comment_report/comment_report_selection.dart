@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:flutter/foundation.dart';
 
 class _CommentReportSelectionScope {
@@ -86,6 +87,13 @@ class CommentReportSelection extends ChangeNotifier {
     target.multiSelectMode = value;
     if (!value) {
       target.selected.clear();
+    }
+    // 多选模式即举报入口：进入多选自动开启举报（底部状态条随之显示），退出多选自动停止
+    final service = CommentReportService.instance;
+    if (value) {
+      if (!service.isRunning) service.start();
+    } else if (service.isRunning) {
+      service.stop();
     }
     notifyListeners();
   }
