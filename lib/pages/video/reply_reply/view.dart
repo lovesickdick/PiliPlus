@@ -22,6 +22,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/controller.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
+import 'package:PiliPlus/utils/comment_report_utils.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -389,6 +390,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           ),
         );
       case Success(:final response!):
+        for (final item in response) {
+          commentReportRegisterReplyTree(item);
+        }
         if (controller.replyTree.value case final tree?
             when controller.showReplyTree) {
           return SuperSliverList.builder(

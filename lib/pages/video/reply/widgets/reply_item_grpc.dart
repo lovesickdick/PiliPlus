@@ -15,6 +15,7 @@ import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/text_ellipsis/text_ellipsis.dart';
 import 'package:PiliPlus/common/widgets/text_more/text_more.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
+import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart'
     show FilePicModel, OpusPicModel;
@@ -33,6 +34,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/reply_threaded_indent_box.dar
 import 'package:PiliPlus/pages/video/reply_new/view.dart' show ReplyPage;
 import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_black_action.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -488,8 +490,9 @@ class ReplyItemGrpc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 一键举报黑：命中名单的评论在加载/动态加载（build）时自动加入举报队列
+    // 一键举报黑：登记已加载评论（供即时扫描）；命中名单的评论在加载/动态加载（build）时自动加入举报队列
     if (reason == null) {
+      commentReportRegisterReplyTree(replyItem);
       final service = CommentReportService.instance;
       if (service.isBlackMid(replyItem.mid.toInt())) {
         service.enqueueAuto(commentReportItemFromReply(replyItem));
@@ -1664,6 +1667,46 @@ class ReplyItemGrpc extends StatelessWidget {
           leading: const Icon(Icons.block, size: 19),
           title: Text('加入批量屏蔽', style: style),
         ),
+        if (item.mid.toInt() > 0)
+          ListTile(
+            onTap: () {
+              Get.back();
+              final mid = item.mid.toInt();
+              if (mid <= 0) {
+                SmartDialog.showToast('该评论用户无效');
+                return;
+              }
+              final service = CommentReportService.instance;
+              if (service.isBlackMid(mid)) {
+                final ok = service.removeBlackMid(mid);
+                SmartDialog.showToast(
+                  ok ? '已将用户 $mid 移出一键举报黑名单' : 'mid $mid 不在名单中',
+                );
+              } else {
+                final result = commentReportAddBlackAndScan(
+                  <int>[mid],
+                  extraItems: <CommentReportItem>[
+                    commentReportItemFromReply(item),
+                  ],
+                );
+                SmartDialog.showToast(result.message);
+              }
+            },
+            minLeadingWidth: 0,
+            leading: Icon(
+              CommentReportService.instance.isBlackMid(item.mid.toInt())
+                  ? Icons.person_off
+                  : Icons.person_remove_alt_1_outlined,
+              color: errorColor,
+              size: 19,
+            ),
+            title: Text(
+              CommentReportService.instance.isBlackMid(item.mid.toInt())
+                  ? '已黑（移出一键举报黑）'
+                  : '拉黑（一键举报黑）',
+              style: style.copyWith(color: errorColor),
+            ),
+          ),
         if (CommentReportSelection.instance.multiSelectMode)
           ListTile(
             onTap: () {
@@ -1673,11 +1716,13 @@ class ReplyItemGrpc extends StatelessWidget {
                 SmartDialog.showToast('该评论用户无效');
                 return;
               }
-              final reportItem = commentReportItemFromReply(item);
-              final service = CommentReportService.instance;
-              service.addBlackMid(mid);
-              service.enqueueAuto(reportItem);
-              SmartDialog.showToast('已加入一键举报黑并加入举报队列');
+              final result = commentReportAddBlackAndScan(
+                <int>[mid],
+                extraItems: <CommentReportItem>[
+                  commentReportItemFromReply(item),
+                ],
+              );
+              SmartDialog.showToast(result.message);
             },
             minLeadingWidth: 0,
             leading: Icon(Icons.person_off, color: errorColor, size: 19),

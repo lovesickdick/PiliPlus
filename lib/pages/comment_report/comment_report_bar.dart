@@ -1,10 +1,13 @@
 // 评论批量举报·全局底部悬浮条
-// 仅在举报模式开启（CommentReportService.isRunning）时显示。
-// 挂载于 MyApp._builder 返回的全局 Stack，覆盖所有页面；不拦截触摸（自身仅占据底部区域）。
+// 仅在举报模式开启（CommentReportService.isRunning）时渲染；
+// 关闭态零占用（SizedBox.shrink），不渲染任何按钮，不遮挡主界面与导航栏。
+// 挂载于 MyApp._builder 的全局 Stack 内（外层 Positioned 定位），本组件自身不返回 Positioned。
+// 开启入口在设置页 CommentReportSettingPage，全局浮层只提供运行中的状态与停止/理由/补充说明。
 
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/comment_report_reason.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CommentReportBar extends StatefulWidget {
@@ -16,68 +19,51 @@ class CommentReportBar extends StatefulWidget {
 
 class _CommentReportBarState extends State<CommentReportBar> {
   final TextEditingController _descController = TextEditingController();
+  bool _collapsed = false;
+  bool _syncScheduled = false;
+
+  CommentReportService get _service => CommentReportService.instance;
 
   @override
   void initState() {
     super.initState();
-    _descController.text = CommentReportService.instance.reasonDesc;
+    _descController.text = _service.reasonDesc;
+    _service.addListener(_syncDesc);
   }
 
   @override
   void dispose() {
+    _service.removeListener(_syncDesc);
     _descController.dispose();
     super.dispose();
   }
 
+  /// 设置页等外部改动补充说明时同步到输入框（延后到帧结束，避免 build 期间通知）
+  void _syncDesc() {
+    if (_syncScheduled) return;
+    if (_descController.text == _service.reasonDesc) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      if (!mounted) return;
+      final desc = _service.reasonDesc;
+      if (_descController.text != desc) {
+        _descController.text = desc;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final service = CommentReportService.instance;
-    final colorScheme = ColorScheme.of(context);
+    final service = _service;
     return AnimatedBuilder(
       animation: service,
       builder: (context, _) {
-        // 关闭态显示精简开启入口，开启后展开完整面板
+        // 关闭态必须零占用：不渲染任何可见控件，绝不遮挡主界面与导航栏。
         if (!service.isRunning) {
-          return Positioned(
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Material(
-                  elevation: 3,
-                  color: colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(24),
-                  child: InkWell(
-                    onTap: service.start,
-                    borderRadius: BorderRadius.circular(24),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.flag_outlined, size: 18),
-                          SizedBox(width: 6),
-                          Text('开启举报'),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
+          return const SizedBox.shrink();
         }
-
-        // 设置页可能改动补充说明，这里同步；正在输入时两者相等，不会重置光标
-        if (_descController.text != service.reasonDesc) {
-          _descController.text = service.reasonDesc;
-        }
-
+        final colorScheme = ColorScheme.of(context);
         final reasons = CommentReportReasons.all;
         final reasonType = reasons.containsKey(service.reasonType)
             ? service.reasonType
@@ -90,30 +76,24 @@ class _CommentReportBarState extends State<CommentReportBar> {
               ),
             )
             .toList();
-
         final status = service.statusMessage.isEmpty
             ? _phaseLabel(service.phase)
             : service.statusMessage;
         final last = service.lastResult;
         final freq = _freqLabel(service);
 
-        return Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
+        return Material(
+          color: Colors.transparent,
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               child: Material(
                 elevation: 4,
                 color: colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,12 +102,12 @@ class _CommentReportBarState extends State<CommentReportBar> {
                         value: service.progress,
                         minHeight: 4,
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           Expanded(
                             child: Text(
-                              '队列 ${service.totalCount} · 已处理 '
+                              '队列 ${service.totalCount} · 进度 '
                               '${service.progressDone}/${service.progressTotal} · '
                               '今日 ${service.dailyCount}/${service.dailyLimit}',
                               maxLines: 1,
@@ -139,12 +119,24 @@ class _CommentReportBarState extends State<CommentReportBar> {
                             ),
                           ),
                           TextButton(
-                            onPressed: service.stop,
+                            onPressed: () {
+                              final next = !_collapsed;
+                              setState(() => _collapsed = next);
+                              SmartDialog.showToast(
+                                next ? '已收起举报悬浮条' : '已展开举报悬浮条',
+                              );
+                            },
+                            child: Text(_collapsed ? '展开' : '收起'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              service.stop();
+                              SmartDialog.showToast('已停止批量举报');
+                            },
                             child: const Text('停止'),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         '状态：$status$freq',
                         maxLines: 2,
@@ -154,52 +146,58 @@ class _CommentReportBarState extends State<CommentReportBar> {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      if (last != null)
-                        Text(
-                          '上次结果：rpid ${last.rpid} '
-                          '${_outcomeLabel(last.outcome)} ${last.message}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          DropdownButton<int>(
-                            value: reasonType,
-                            hint: const Text('举报理由'),
-                            isDense: true,
-                            items: reasonItems,
-                            onChanged: (value) {
-                              if (value != null) service.setReasonType(value);
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: SizedBox(
-                              height: 34,
-                              child: TextField(
-                                controller: _descController,
-                                decoration: InputDecoration(
-                                  hintText: '补充说明（可选）',
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 6,
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                                onChanged: service.setReasonDesc,
-                              ),
+                      if (!_collapsed) ...[
+                        if (last != null)
+                          Text(
+                            '上次结果：rpid ${last.rpid} '
+                            '${_outcomeLabel(last.outcome)} ${last.message}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        ],
-                      ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            DropdownButton<int>(
+                              value: reasonType,
+                              hint: const Text('举报理由'),
+                              isDense: true,
+                              items: reasonItems,
+                              onChanged: (value) {
+                                if (value == null) return;
+                                service.setReasonType(value);
+                                SmartDialog.showToast(
+                                  '已选择举报理由：${reasons[value] ?? value}',
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: SizedBox(
+                                height: 34,
+                                child: TextField(
+                                  controller: _descController,
+                                  decoration: InputDecoration(
+                                    hintText: '补充说明（可选）',
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 6,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                  onChanged: service.setReasonDesc,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -257,7 +255,10 @@ class _CommentReportBarState extends State<CommentReportBar> {
     if (pause > 0) {
       final remain = pause - DateTime.now().millisecondsSinceEpoch;
       if (remain > 0) {
-        parts.add('暂停 ${(remain / 60000).ceil()} 分钟');
+        final sec = (remain / 1000).ceil();
+        parts.add(
+          sec >= 60 ? '暂停 ${sec ~/ 60}分${sec % 60}秒' : '暂停 ${sec}秒',
+        );
       }
     }
     return parts.isEmpty ? '' : ' · 频繁程度：${parts.join(' / ')}';

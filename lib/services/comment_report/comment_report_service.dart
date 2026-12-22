@@ -53,6 +53,10 @@ class CommentReportService extends ChangeNotifier {
   int? _currentRpid;
   CommentReportLastResult? _lastResult;
 
+  // 举报进度（持久化，供底部悬浮条横向进度条展示）
+  int _progressTotal = 0;
+  int _progressDone = 0;
+
   Completer<void>? _waitCompleter;
   Timer? _resumeTimer;
 
@@ -69,10 +73,6 @@ class CommentReportService extends ChangeNotifier {
   String _deleteStatusMessage = '';
   int? _deleteCurrentRpid;
   Completer<void>? _deleteWaitCompleter;
-
-  // 批量举报进度（底部悬浮条显示）
-  int _progressTotal = 0;
-  int _progressDone = 0;
 
   // ---------- 只读状态 ----------
   bool get isInitialized => _initialized;
@@ -93,6 +93,15 @@ class CommentReportService extends ChangeNotifier {
   String get statusMessage => _statusMessage;
   int? get currentRpid => _currentRpid;
   CommentReportLastResult? get lastResult => _lastResult;
+  int get progressTotal => _progressTotal;
+  int get progressDone => _progressDone;
+
+  /// 横向进度条取值 0.0 ~ 1.0
+  double get progress {
+    final total = _progressTotal;
+    if (total <= 0) return 0;
+    return (_progressDone / total).clamp(0.0, 1.0).toDouble();
+  }
   List<int> get blackMids => List.unmodifiable(_blackMids);
   CommentReportLimitState get limitState => _limitState;
   CommentReportDeleteState get deleteState => _deleteState;
@@ -103,11 +112,6 @@ class CommentReportService extends ChangeNotifier {
   int get deleteFailCount => _deleteFail;
   String get deleteStatusMessage => _deleteStatusMessage;
   int? get deleteCurrentRpid => _deleteCurrentRpid;
-  int get progressTotal => _progressTotal;
-  int get progressDone => _progressDone;
-  double get progress => _progressTotal <= 0
-      ? 0.0
-      : (_progressDone / _progressTotal).clamp(0.0, 1.0).toDouble();
 
   /// 当前滑动窗口内的成功数（只读计算，不修改状态）
   int get slidingCount {
@@ -138,7 +142,6 @@ class CommentReportService extends ChangeNotifier {
     if (_initialized) return;
     _initialized = true;
     _bindDefaultExecutors();
-    config = CommentReportRepository.loadConfig();
     _queue
       ..clear()
       ..addAll(CommentReportRepository.loadQueue());
@@ -150,15 +153,10 @@ class CommentReportService extends ChangeNotifier {
     _blackMids
       ..clear()
       ..addAll(CommentReportRepository.loadBlackMids());
-    final savedTotal = CommentReportRepository.loadProgressTotal();
-    final savedDone = CommentReportRepository.loadProgressDone();
-    if (savedTotal >= 0 && savedDone >= 0 && savedTotal >= savedDone) {
-      _progressTotal = savedTotal;
-      _progressDone = savedDone;
-    } else {
-      _progressTotal = _queue.length;
-      _progressDone = _queue.where((e) => e.failed).length;
-    }
+    config = CommentReportRepository.loadConfig();
+    _progressTotal = CommentReportRepository.loadProgressTotal();
+    _progressDone = CommentReportRepository.loadProgressDone();
+    if (_progressDone > _progressTotal) _progressTotal = _progressDone;
     _rolloverDailyIfNeeded();
     notifyListeners();
     if (_enabled && _hasProcessable()) {
@@ -175,6 +173,14 @@ class CommentReportService extends ChangeNotifier {
 
   void setDeleteExecutor(CommentReportDeleteExecutor? executor) {
     _deleteExecutor = executor;
+  }
+
+  /// 更新限流配置并持久化，立即生效
+  void updateConfig(CommentReportConfig next) {
+    config = next;
+    unawaited(CommentReportRepository.saveConfig(next));
+    notifyListeners();
+    if (_enabled) _wake();
   }
 
   /// 默认执行器：举报走网页 cookie 接口 ReplyHttp.reportRaw，删除走 VideoHttp.replyDelRaw
@@ -217,9 +223,8 @@ class CommentReportService extends ChangeNotifier {
         autoAdded: autoAdded,
       ),
     );
+    if (_enabled) _bumpTotal(1);
     _persistQueue();
-    _progressTotal++;
-    _persistProgress();
     notifyListeners();
     if (_enabled) _wake();
     return true;
@@ -247,9 +252,8 @@ class CommentReportService extends ChangeNotifier {
       added++;
     }
     if (added == 0) return 0;
+    if (_enabled) _bumpTotal(added);
     _persistQueue();
-    _progressTotal += added;
-    _persistProgress();
     notifyListeners();
     if (_enabled) _wake();
     return added;
@@ -273,9 +277,8 @@ class CommentReportService extends ChangeNotifier {
         autoAdded: true,
       ),
     );
+    if (_enabled) _bumpTotal(1);
     _persistQueue();
-    _progressTotal++;
-    _persistProgress();
     scheduleMicrotask(() {
       notifyListeners();
       if (_enabled) _wake();
@@ -301,34 +304,26 @@ class CommentReportService extends ChangeNotifier {
       _queue.any((e) => e.rpid == rpid && e.oid == oid && e.type == type);
 
   bool removeItem(int rpid) {
+    final pendingBefore = _queue.where((e) => e.rpid == rpid && !e.failed).length;
     final before = _queue.length;
-    final removed = _queue.where((e) => e.rpid == rpid && !e.failed).length;
     _queue.removeWhere((e) => e.rpid == rpid);
     if (_queue.length == before) return false;
-    if (removed > 0) {
-      _progressTotal = max(_progressDone, _progressTotal - removed);
-      _persistProgress();
-    }
+    if (pendingBefore > 0) _shrinkTotal(pendingBefore);
     _persistQueue();
     notifyListeners();
     return true;
   }
 
   bool removeItemExact(int rpid, int oid, int type) {
-    final before = _queue.length;
-    final removed = _queue
-        .where(
-          (e) => e.rpid == rpid && e.oid == oid && e.type == type && !e.failed,
-        )
+    final pendingBefore = _queue
+        .where((e) => e.rpid == rpid && e.oid == oid && e.type == type && !e.failed)
         .length;
+    final before = _queue.length;
     _queue.removeWhere(
       (e) => e.rpid == rpid && e.oid == oid && e.type == type,
     );
     if (_queue.length == before) return false;
-    if (removed > 0) {
-      _progressTotal = max(_progressDone, _progressTotal - removed);
-      _persistProgress();
-    }
+    if (pendingBefore > 0) _shrinkTotal(pendingBefore);
     _persistQueue();
     notifyListeners();
     return true;
@@ -337,7 +332,8 @@ class CommentReportService extends ChangeNotifier {
   void clearQueue() {
     if (_queue.isEmpty) return;
     _queue.clear();
-    _progressTotal = _progressDone;
+    _progressTotal = 0;
+    _progressDone = 0;
     _persistProgress();
     _persistQueue();
     notifyListeners();
@@ -345,28 +341,27 @@ class CommentReportService extends ChangeNotifier {
 
   /// 重置失败标记与重试计数，重新进入自动消费
   void retryFailed() {
-    var changed = 0;
+    var changed = false;
+    var reset = 0;
     for (final e in _queue) {
       if (e.failed) {
         e.failed = false;
         e.retryCount = 0;
         e.lastError = '';
-        changed++;
+        changed = true;
+        reset++;
       }
     }
-    if (changed == 0) return;
-    _progressDone = max(0, _progressDone - changed);
+    if (!changed) return;
+    _progressDone = max(0, _progressDone - reset);
+    final pending = _queue.where((e) => !e.failed).length;
+    if (_progressDone + pending > _progressTotal) {
+      _progressTotal = _progressDone + pending;
+    }
     _persistProgress();
     _persistQueue();
     notifyListeners();
     if (_enabled) _wake();
-  }
-
-  /// 更新限流配置并通知监听者（设置页调用，悬浮条即时刷新）
-  void updateConfig(CommentReportConfig next) {
-    config = next;
-    unawaited(CommentReportRepository.saveConfig(next));
-    notifyListeners();
   }
 
   // ---------- 理由（举报时取当前选中值） ----------
@@ -419,9 +414,19 @@ class CommentReportService extends ChangeNotifier {
     }
     _enabled = true;
     unawaited(CommentReportRepository.saveEnabled(true));
+    final pending = _queue.where((e) => !e.failed).length;
+    if (_progressDone + pending > _progressTotal) {
+      _progressTotal = _progressDone + pending;
+      _persistProgress();
+    }
     if (_hasProcessable()) {
       _phase = ReportPhase.waiting;
-      _statusMessage = '等待开始';
+      _statusMessage = '等待开始（待处理 $pending 条）';
+    } else {
+      _phase = ReportPhase.idle;
+      _statusMessage = _queue.isEmpty
+          ? '已开启，队列为空，等待添加评论'
+          : '已开启，队列剩余项均已达最大重试次数';
     }
     notifyListeners();
     _wake();
@@ -739,9 +744,8 @@ class CommentReportService extends ChangeNotifier {
       added++;
     }
     if (added > 0) {
+      if (_enabled) _bumpTotal(added);
       _persistQueue();
-      _progressTotal += added;
-      _persistProgress();
       notifyListeners();
       if (_enabled) _wake();
     }
@@ -789,15 +793,12 @@ class CommentReportService extends ChangeNotifier {
         if (_limitState.pauseUntil > now) {
           final remain = _limitState.pauseUntil - now;
           _phase = ReportPhase.paused;
-          _statusMessage = '暂停中，剩余 ${(remain / 60000).ceil()} 分钟';
+          _statusMessage = '暂停中，剩余 ${_formatCountdown(remain)}';
           notifyListeners();
           final ok = await _sleepInterruptible(
             remain,
             generation,
-            onTick: (left) {
-              _statusMessage = '暂停中，剩余 ${(left / 60000).ceil()} 分钟';
-              notifyListeners();
-            },
+            onTick: (ms) => '暂停中，剩余 ${_formatCountdown(ms)}',
           );
           if (!ok) break;
           _limitState.pauseUntil = 0;
@@ -839,10 +840,16 @@ class CommentReportService extends ChangeNotifier {
         );
         _currentRpid = item.rpid;
         _phase = ReportPhase.waiting;
-        _statusMessage = '等待 ${(plan.totalMs / 1000).round()}s 后举报';
+        _statusMessage =
+            '等待 ${_formatCountdown(plan.totalMs)} 后举报 rpid ${item.rpid}';
         notifyListeners();
 
-        final ok = await _sleepInterruptible(plan.totalMs, generation);
+        final ok = await _sleepInterruptible(
+          plan.totalMs,
+          generation,
+          onTick: (ms) =>
+              '等待 ${_formatCountdown(ms)} 后举报 rpid ${item.rpid}',
+        );
         if (!ok) break;
 
         // 等待期间该项可能已被移出队列或队列被清空，不能继续举报已不在队列的评论
@@ -915,8 +922,7 @@ class CommentReportService extends ChangeNotifier {
     switch (outcome) {
       case ReportOutcome.success:
         _removeExact(item);
-        _progressDone++;
-        _persistProgress();
+        _bumpDone();
         _rolloverDailyIfNeeded();
         _limitState.dailyCount++;
         _limitState.lastSuccessTime = now;
@@ -924,15 +930,16 @@ class CommentReportService extends ChangeNotifier {
         CommentReportLimiter.pruneSuccessTimes(_limitState, now, config);
         _onRecovered();
         _phase = ReportPhase.result;
+        final warn = _limitState.dailyCount >= config.dailyWarn &&
+            _limitState.dailyCount < config.dailyLimit;
         _statusMessage =
-            '举报成功 rpid ${item.rpid}（今日第 ${_limitState.dailyCount}/${config.dailyLimit} 条）';
+            '举报成功 rpid ${item.rpid}（今日第 ${_limitState.dailyCount}/${config.dailyLimit} 条${warn ? '，接近上限预警' : ''}）';
         _persistQueue();
         _persistLimit();
         break;
       case ReportOutcome.already:
         _removeExact(item);
-        _progressDone++;
-        _persistProgress();
+        _bumpDone();
         _limitState.backoffLevel = 0;
         _phase = ReportPhase.result;
         _statusMessage = '已举报过，跳过 rpid ${item.rpid}';
@@ -988,10 +995,9 @@ class CommentReportService extends ChangeNotifier {
     item.retryCount++;
     item.lastAttemptAt = now;
     item.lastError = message;
-    if (item.retryCount >= config.maxRetries) {
+    if (!item.failed && item.retryCount >= config.maxRetries) {
       item.failed = true;
-      _progressDone++;
-      _persistProgress();
+      _bumpDone();
     }
   }
 
@@ -1021,32 +1027,50 @@ class CommentReportService extends ChangeNotifier {
     _persistLimit();
   }
 
+  static String _formatCountdown(int ms) {
+    final totalSec = (ms / 1000).ceil();
+    if (totalSec <= 0) return '0秒';
+    if (totalSec >= 60) {
+      final m = totalSec ~/ 60;
+      final s = totalSec % 60;
+      return '$m分$s秒';
+    }
+    return '$totalSec秒';
+  }
+
+  /// 可中断等待：按本次等待截止时间每秒回调 onTick(剩余毫秒) 并刷新状态文案，
+  /// 普通等待与暂停共用，避免界面倒计时冻结。
   Future<bool> _sleepInterruptible(
     int ms,
     int generation, {
-    void Function(int remainMs)? onTick,
+    String Function(int remainMs)? onTick,
   }) async {
     if (!_enabled || generation != _generation) return false;
     if (ms <= 0) return true;
+    final deadline = DateTime.now().millisecondsSinceEpoch + ms;
     final completer = Completer<void>();
     _waitCompleter = completer;
+    if (onTick != null) {
+      _statusMessage = onTick(ms);
+      notifyListeners();
+    }
+    final ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!_enabled || generation != _generation) return;
+      final remain = deadline - DateTime.now().millisecondsSinceEpoch;
+      if (remain <= 0) return;
+      if (onTick != null) {
+        _statusMessage = onTick(remain);
+        notifyListeners();
+      }
+    });
     final timer = Timer(Duration(milliseconds: ms), () {
       if (!completer.isCompleted) completer.complete();
     });
-    Timer? tickTimer;
-    if (onTick != null) {
-      tickTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-        if (!_enabled || generation != _generation) return;
-        final remain =
-            _limitState.pauseUntil - DateTime.now().millisecondsSinceEpoch;
-        if (remain > 0) onTick(remain);
-      });
-    }
     try {
       await completer.future;
     } finally {
+      ticker.cancel();
       timer.cancel();
-      tickTimer?.cancel();
       if (identical(_waitCompleter, completer)) {
         _waitCompleter = null;
       }
@@ -1085,7 +1109,27 @@ class CommentReportService extends ChangeNotifier {
   void _persistLimit() =>
       unawaited(CommentReportRepository.saveLimitState(_limitState));
 
-  void _persistProgress() => unawaited(
-    CommentReportRepository.saveProgress(_progressTotal, _progressDone),
-  );
+  void _persistProgress() =>
+      unawaited(CommentReportRepository.saveProgress(
+        _progressTotal,
+        _progressDone,
+      ));
+
+  void _bumpTotal(int delta) {
+    if (delta <= 0) return;
+    _progressTotal += delta;
+    _persistProgress();
+  }
+
+  void _shrinkTotal(int delta) {
+    if (delta <= 0) return;
+    _progressTotal = max(_progressDone, _progressTotal - delta);
+    _persistProgress();
+  }
+
+  void _bumpDone() {
+    _progressDone++;
+    if (_progressDone > _progressTotal) _progressTotal = _progressDone;
+    _persistProgress();
+  }
 }

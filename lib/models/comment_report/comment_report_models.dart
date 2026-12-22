@@ -327,37 +327,90 @@ class CommentReportConfig {
     'deleteMaxRetries': deleteMaxRetries,
   };
 
-  factory CommentReportConfig.fromJson(Map<String, dynamic> json) =>
-      CommentReportConfig(
-        baseIntervalMs: _toInt(json['baseIntervalMs'], 60000).clamp(0, 3600000).toInt(),
-        jitterMin: _toDouble(json['jitterMin'], 1.0).clamp(0.1, 10.0).toDouble(),
-        jitterMax: _toDouble(json['jitterMax'], 1.6).clamp(0.1, 10.0).toDouble(),
-        dailyLimit: _toInt(json['dailyLimit'], 80).clamp(1, 1000).toInt(),
-        dailyWarn: _toInt(json['dailyWarn'], 70).clamp(0, 1000).toInt(),
-        successGapBaseMs: _toInt(json['successGapBaseMs'], 480000).clamp(60000, 7200000).toInt(),
-        successGapGrow: _toDouble(json['successGapGrow'], 1.5).clamp(1.0, 10.0).toDouble(),
-        successGapCapMs: _toInt(json['successGapCapMs'], 1800000).clamp(60000, 14400000).toInt(),
-        gapLevelMax: _toInt(json['gapLevelMax'], 6).clamp(1, 20).toInt(),
-        rateLimitCodes: (json['rateLimitCodes'] as List<dynamic>?)
-                ?.map((e) => _toInt(e))
-                .where((e) => e != 0)
-                .toList() ??
-            const <int>[12019, -509],
-        backoffBaseMs: _toInt(json['backoffBaseMs'], 60000).clamp(0, 3600000).toInt(),
-        backoffMaxMs: _toInt(json['backoffMaxMs'], 1800000).clamp(0, 14400000).toInt(),
-        backoffFactor: _toInt(json['backoffFactor'], 2).clamp(1, 20).toInt(),
-        riskPauseMs: _toInt(json['riskPauseMs'], 1800000).clamp(0, 14400000).toInt(),
-        ipPauseMs: _toInt(json['ipPauseMs'], 1800000).clamp(0, 14400000).toInt(),
-        alreadyCode: _toInt(json['alreadyCode'], 12008),
-        rlWindowMs: _toInt(json['rlWindowMs'], 3600000).clamp(60000, 86400000).toInt(),
-        rlMaxInWindow: _toInt(json['rlMaxInWindow'], 8).clamp(1, 1000).toInt(),
-        minGapMs: _toInt(json['minGapMs'], 120000).clamp(0, 3600000).toInt(),
-        maxRetries: _toInt(json['maxRetries'], 3).clamp(1, 100).toInt(),
-        deleteIntervalMs: _toInt(json['deleteIntervalMs'], 1000).clamp(0, 60000).toInt(),
-        deleteBackoffBaseMs: _toInt(json['deleteBackoffBaseMs'], 60000).clamp(0, 3600000).toInt(),
-        deleteBackoffCapMs: _toInt(json['deleteBackoffCapMs'], 1800000).clamp(0, 14400000).toInt(),
-        deleteMaxRetries: _toInt(json['deleteMaxRetries'], 3).clamp(1, 100).toInt(),
-      );
+  factory CommentReportConfig.fromJson(Map<String, dynamic> json) {
+    const def = CommentReportConfig();
+    final rawCodes = json['rateLimitCodes'];
+    final codes = rawCodes is List
+        ? rawCodes
+              .map((e) => _toInt(e, -999))
+              .where((e) => e != -999)
+              .toList()
+        : null;
+    return CommentReportConfig(
+      baseIntervalMs: _toInt(json['baseIntervalMs'], def.baseIntervalMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      jitterMin: _toDouble(json['jitterMin'], def.jitterMin)
+          .clamp(0.0, 10.0)
+          .toDouble(),
+      jitterMax: _toDouble(json['jitterMax'], def.jitterMax)
+          .clamp(0.0, 10.0)
+          .toDouble(),
+      dailyLimit: _toInt(json['dailyLimit'], def.dailyLimit)
+          .clamp(1, 100000)
+          .toInt(),
+      dailyWarn: _toInt(json['dailyWarn'], def.dailyWarn)
+          .clamp(0, 100000)
+          .toInt(),
+      successGapBaseMs: _toInt(json['successGapBaseMs'], def.successGapBaseMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      successGapGrow: _toDouble(json['successGapGrow'], def.successGapGrow)
+          .clamp(1.0, 10.0)
+          .toDouble(),
+      successGapCapMs: _toInt(json['successGapCapMs'], def.successGapCapMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      gapLevelMax: _toInt(json['gapLevelMax'], def.gapLevelMax)
+          .clamp(1, 100)
+          .toInt(),
+      rateLimitCodes: (codes == null || codes.isEmpty)
+          ? def.rateLimitCodes
+          : codes,
+      backoffBaseMs: _toInt(json['backoffBaseMs'], def.backoffBaseMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      backoffMaxMs: _toInt(json['backoffMaxMs'], def.backoffMaxMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      backoffFactor: _toInt(json['backoffFactor'], def.backoffFactor)
+          .clamp(1, 10)
+          .toInt(),
+      riskPauseMs: _toInt(json['riskPauseMs'], def.riskPauseMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      ipPauseMs: _toInt(json['ipPauseMs'], def.ipPauseMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      alreadyCode: _toInt(json['alreadyCode'], def.alreadyCode),
+      rlWindowMs: _toInt(json['rlWindowMs'], def.rlWindowMs)
+          .clamp(1000, 86400000)
+          .toInt(),
+      rlMaxInWindow: _toInt(json['rlMaxInWindow'], def.rlMaxInWindow)
+          .clamp(1, 100000)
+          .toInt(),
+      minGapMs: _toInt(json['minGapMs'], def.minGapMs)
+          .clamp(0, 86400000)
+          .toInt(),
+      maxRetries: _toInt(json['maxRetries'], def.maxRetries)
+          .clamp(1, 100)
+          .toInt(),
+      deleteIntervalMs: _toInt(json['deleteIntervalMs'], def.deleteIntervalMs)
+          .clamp(0, 600000)
+          .toInt(),
+      deleteBackoffBaseMs:
+          _toInt(json['deleteBackoffBaseMs'], def.deleteBackoffBaseMs)
+              .clamp(0, 86400000)
+              .toInt(),
+      deleteBackoffCapMs:
+          _toInt(json['deleteBackoffCapMs'], def.deleteBackoffCapMs)
+              .clamp(0, 86400000)
+              .toInt(),
+      deleteMaxRetries: _toInt(json['deleteMaxRetries'], def.deleteMaxRetries)
+          .clamp(1, 100)
+          .toInt(),
+    );
+  }
 }
 
 /// 举报/删除执行器返回结果（由 HTTP 层适配）

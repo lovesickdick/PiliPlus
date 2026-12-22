@@ -134,21 +134,20 @@ abstract final class CommentReportRepository {
     jsonEncode(mids),
   );
 
-  /// 限流配置（设置页可编辑；缺字段或损坏时回退脚本默认值）
+  /// 限流配置（缺失或损坏时回退默认配置）
   static CommentReportConfig loadConfig() {
     try {
       final raw = GStorage.setting.get(SettingBoxKey.commentReportConfig);
       if (raw is String && raw.isNotEmpty) {
         final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic>) {
-          return CommentReportConfig.fromJson(decoded);
-        }
         if (decoded is Map) {
-          return CommentReportConfig.fromJson(Map<String, dynamic>.from(decoded));
+          return CommentReportConfig.fromJson(
+            Map<String, dynamic>.from(decoded),
+          );
         }
       }
     } catch (_) {
-      // 存档损坏，回退默认限流配置
+      // 存档损坏，回退默认配置
     }
     return const CommentReportConfig();
   }
@@ -159,23 +158,34 @@ abstract final class CommentReportRepository {
         jsonEncode(config.toJson()),
       );
 
-  /// 进度计数（重启后不倒退；未初始化时返回 -1，由调用方回退到队列快照）
   static int loadProgressTotal() {
-    final value = GStorage.setting.get(SettingBoxKey.commentReportProgressTotal);
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return -1;
+    final raw = GStorage.setting.get(SettingBoxKey.commentReportProgressTotal);
+    if (raw is int) return raw < 0 ? 0 : raw;
+    if (raw is num) {
+      final value = raw.toInt();
+      return value < 0 ? 0 : value;
+    }
+    return 0;
   }
 
   static int loadProgressDone() {
-    final value = GStorage.setting.get(SettingBoxKey.commentReportProgressDone);
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return -1;
+    final raw = GStorage.setting.get(SettingBoxKey.commentReportProgressDone);
+    if (raw is int) return raw < 0 ? 0 : raw;
+    if (raw is num) {
+      final value = raw.toInt();
+      return value < 0 ? 0 : value;
+    }
+    return 0;
   }
 
   static Future<void> saveProgress(int total, int done) async {
-    await GStorage.setting.put(SettingBoxKey.commentReportProgressTotal, total);
-    await GStorage.setting.put(SettingBoxKey.commentReportProgressDone, done);
+    await GStorage.setting.put(
+      SettingBoxKey.commentReportProgressTotal,
+      total < 0 ? 0 : total,
+    );
+    await GStorage.setting.put(
+      SettingBoxKey.commentReportProgressDone,
+      done < 0 ? 0 : done,
+    );
   }
 }

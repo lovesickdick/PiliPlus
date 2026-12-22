@@ -24,7 +24,7 @@ enum SettingType {
   extraSetting('其它设置'),
   webdavSetting('WebDAV 设置'),
   autoReplyBotSetting('自动回复机器人'),
-  commentReportSetting('评论举报设置'),
+  commentReportSetting('评论举报'),
   about('关于'),
   ;
 

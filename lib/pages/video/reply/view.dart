@@ -17,6 +17,7 @@ import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/comment_report_action_bar.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
+import 'package:PiliPlus/utils/comment_report_utils.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -326,6 +327,9 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
         );
       case Success(:final response):
         if (response != null && response.isNotEmpty) {
+          for (final item in response) {
+            commentReportRegisterReplyTree(item);
+          }
           var count = response.length + 1;
           final voteCard = controller.voteCard;
           final hasVote = voteCard != null;

@@ -367,12 +367,18 @@ class MyApp extends StatelessWidget {
         child: child,
       );
     }
-    // 全局底部悬浮条：仅在举报模式开启时由 CommentReportBar 自身显示。
-    // 放在最外层 Stack，覆盖所有页面且不受各页面 Scaffold 影响。
+    // 全局底部悬浮条：外层 Positioned 保证是 Stack 的直接子级；
+    // 关闭态由 CommentReportBar 自身返回 SizedBox.shrink()，零占用。
     return Stack(
+      fit: StackFit.expand,
       children: [
         child!,
-        const CommentReportBar(),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: CommentReportBar(),
+        ),
       ],
     );
   }

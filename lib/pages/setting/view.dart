@@ -111,7 +111,7 @@ class _SettingPageState extends State<SettingPage> {
     ),
     _SettingsModel(
       type: .commentReportSetting,
-      subtitle: '队列、限流、理由、一键举报黑',
+      subtitle: '批量举报队列、限流参数、一键举报黑名单',
       icon: Icon(Icons.flag_outlined),
     ),
     _SettingsModel(

@@ -1,8 +1,11 @@
 // 评论批量举报·设置页
 // 管理开启状态、举报理由、限流参数、导入导出、队列操作、一键举报黑名单。
 // 独立页面（与 WebDav/自动回复机器人一致），横屏内嵌时用 showAppBar: false。
+// 所有可点击项都给出明确 toast 反馈。
 
+import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
+import 'package:PiliPlus/services/comment_report/comment_report_black_action.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/comment_report_reason.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -23,7 +26,9 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
   final TextEditingController _importController = TextEditingController();
   final TextEditingController _exportController = TextEditingController();
   final TextEditingController _midController = TextEditingController();
+  final TextEditingController _blackListController = TextEditingController();
   late CommentReportConfig _config;
+  bool _wasDeleting = false;
 
   CommentReportService get _service => CommentReportService.instance;
 
@@ -32,15 +37,35 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
     super.initState();
     _config = _service.config;
     _descController.text = _service.reasonDesc;
+    _blackListController.text = _service.blackMids.join('\n');
+    _wasDeleting = _service.isDeleting;
+    _service.addListener(_onServiceChanged);
   }
 
   @override
   void dispose() {
+    _service.removeListener(_onServiceChanged);
     _descController.dispose();
     _importController.dispose();
     _exportController.dispose();
     _midController.dispose();
+    _blackListController.dispose();
     super.dispose();
+  }
+
+  /// 批量删除结束时给出完成 toast（进行中→结束 的状态切换）
+  void _onServiceChanged() {
+    final deleting = _service.isDeleting;
+    if (_wasDeleting && !deleting) {
+      final msg = _service.deleteStatusMessage;
+      if (msg.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          SmartDialog.showToast(msg);
+        });
+      }
+    }
+    _wasDeleting = deleting;
   }
 
   void _applyConfig(CommentReportConfig next) {
@@ -82,14 +107,20 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
             tooltip: '减少',
             icon: const Icon(Icons.remove_circle_outline),
             onPressed: value - step >= min
-                ? () => onChanged((value - step).clamp(min, max).toInt())
+                ? () {
+                    onChanged((value - step).clamp(min, max).toInt());
+                    SmartDialog.showToast('已更新：$title');
+                  }
                 : null,
           ),
           IconButton(
             tooltip: '增加',
             icon: const Icon(Icons.add_circle_outline),
             onPressed: value + step <= max
-                ? () => onChanged((value + step).clamp(min, max).toInt())
+                ? () {
+                    onChanged((value + step).clamp(min, max).toInt());
+                    SmartDialog.showToast('已更新：$title');
+                  }
                 : null,
           ),
         ],
@@ -124,7 +155,15 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                   '${service.dailyCount}/${service.dailyLimit}',
                 ),
                 value: service.isRunning,
-                onChanged: (v) => v ? service.start() : service.stop(),
+                onChanged: (v) {
+                  if (v) {
+                    service.start();
+                    SmartDialog.showToast('已开启批量举报');
+                  } else {
+                    service.stop();
+                    SmartDialog.showToast('已停止批量举报');
+                  }
+                },
               ),
               ListTile(
                 dense: true,
@@ -160,7 +199,11 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                       )
                       .toList(),
                   onChanged: (v) {
-                    if (v != null) service.setReasonType(v);
+                    if (v == null) return;
+                    service.setReasonType(v);
+                    SmartDialog.showToast(
+                      '已选择举报理由：${reasons[v] ?? v}',
+                    );
                   },
                 ),
               ),
@@ -194,9 +237,7 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                 60000,
                 60000,
                 7200000,
-                (v) => _applyConfig(
-                  _config.copyWith(successGapBaseMs: v),
-                ),
+                (v) => _applyConfig(_config.copyWith(successGapBaseMs: v)),
               ),
               _stepTile(
                 '最小举报间隔',
@@ -241,9 +282,7 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                 500,
                 0,
                 60000,
-                (v) => _applyConfig(
-                  _config.copyWith(deleteIntervalMs: v),
-                ),
+                (v) => _applyConfig(_config.copyWith(deleteIntervalMs: v)),
               ),
               _stepTile(
                 '删除最大重试',
@@ -252,9 +291,7 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                 1,
                 1,
                 100,
-                (v) => _applyConfig(
-                  _config.copyWith(deleteMaxRetries: v),
-                ),
+                (v) => _applyConfig(_config.copyWith(deleteMaxRetries: v)),
               ),
 
               _section('队列操作'),
@@ -263,22 +300,76 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                 title: const Text('重试失败项'),
                 subtitle: Text('将 ${service.failedCount} 条失败项重置为待处理'),
                 onTap: service.failedCount == 0
-                    ? null
+                    ? () => SmartDialog.showToast('当前没有失败项')
                     : () {
+                        final count = service.failedCount;
                         service.retryFailed();
-                        SmartDialog.showToast('已重置失败项');
+                        SmartDialog.showToast('已重置 $count 条失败项为待处理');
+                      },
+              ),
+              ListTile(
+                dense: true,
+                title: Text(
+                  service.isDeleting ? '批量删除进行中' : '批量删除队列评论',
+                ),
+                subtitle: Text(
+                  service.isDeleting
+                      ? '${service.deleteStatusMessage}'
+                            '（${service.deleteDone}/${service.deleteTotal}）'
+                      : (service.deleteStatusMessage.isEmpty
+                            ? '对队列中的评论逐条调用删除接口（仅能删除自己发布的评论）'
+                            : service.deleteStatusMessage),
+                ),
+                trailing: service.isDeleting
+                    ? TextButton(
+                        onPressed: () {
+                          service.stopDelete();
+                          SmartDialog.showToast('已停止批量删除');
+                        },
+                        child: const Text('停止'),
+                      )
+                    : null,
+                onTap: service.isDeleting
+                    ? () => SmartDialog.showToast('批量删除进行中，可点击“停止”中断')
+                    : () async {
+                        if (service.totalCount == 0) {
+                          SmartDialog.showToast('队列为空，没有可删除的评论');
+                          return;
+                        }
+                        final count = service.totalCount;
+                        final ok = await showConfirmDialog(
+                          context: context,
+                          title: const Text('批量删除评论'),
+                          content: Text(
+                            '将对队列中的 $count 条评论调用删除接口'
+                            '（仅能删除你自己发布的评论），确认继续？',
+                          ),
+                        );
+                        if (!ok) {
+                          SmartDialog.showToast('已取消批量删除');
+                          return;
+                        }
+                        final started = service.batchDelete(service.queue);
+                        SmartDialog.showToast(
+                          started
+                              ? '已开始批量删除 $count 条'
+                              : '批量删除未启动（可能正在运行或队列无效）',
+                        );
                       },
               ),
               ListTile(
                 dense: true,
                 title: const Text('清空队列'),
                 subtitle: const Text('移除全部待举报评论（不可恢复）'),
-                onTap: service.totalCount == 0
-                    ? null
-                    : () {
-                        service.clearQueue();
-                        SmartDialog.showToast('已清空举报队列');
-                      },
+                onTap: () {
+                  final count = service.totalCount;
+                  if (count == 0) {
+                    SmartDialog.showToast('队列已为空');
+                    return;
+                  }
+                  service.clearQueue();
+                  SmartDialog.showToast('已清空举报队列（原 $count 条）');
+                },
               ),
 
               _section('队列导入 / 导出（JSON 数组）'),
@@ -300,8 +391,11 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: () {
-                      _exportController.text = service.exportJson();
-                      SmartDialog.showToast('已生成 ${service.totalCount} 条');
+                      final json = service.exportJson();
+                      _exportController.text = json;
+                      SmartDialog.showToast(
+                        '已生成导出内容：${service.totalCount} 条',
+                      );
                     },
                     child: const Text('生成导出内容'),
                   ),
@@ -324,12 +418,13 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: () {
-                      final result = service.importJson(
-                        _importController.text,
-                      );
+                      final result = service.importJson(_importController.text);
+                      final err = result.errors.isEmpty
+                          ? ''
+                          : '（${result.errors.first}）';
                       SmartDialog.showToast(
                         '导入 ${result.added} 条，重复 ${result.duplicated} 条，'
-                        '无效 ${result.invalid} 条',
+                        '无效 ${result.invalid} 条$err',
                       );
                       if (result.added > 0) _importController.clear();
                     },
@@ -339,6 +434,19 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
               ),
 
               _section('一键举报黑（独立名单，命中即自动入队）'),
+              ListTile(
+                dense: true,
+                title: const Text('扫描当前已加载评论'),
+                subtitle: Text('命中名单的评论全部勾选并加入举报队列（当前 ${mids.length} 人）'),
+                onTap: () {
+                  if (mids.isEmpty) {
+                    SmartDialog.showToast('一键举报黑名单为空，请先添加 mid');
+                    return;
+                  }
+                  final result = commentReportAddBlackAndScan(mids);
+                  SmartDialog.showToast(result.message);
+                },
+              ),
               if (mids.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -351,7 +459,16 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                     title: Text('mid $mid'),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
-                      onPressed: () => service.removeBlackMid(mid),
+                      onPressed: () {
+                        final ok = service.removeBlackMid(mid);
+                        _blackListController.text =
+                            _service.blackMids.join('\n');
+                        SmartDialog.showToast(
+                          ok
+                              ? '已将 mid $mid 移出一键举报黑名单'
+                              : 'mid $mid 不在名单中',
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -372,20 +489,55 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
                     const SizedBox(width: 8),
                     TextButton(
                       onPressed: () {
-                        final mid = int.tryParse(
-                          _midController.text.trim(),
-                        );
+                        final mid = int.tryParse(_midController.text.trim());
                         if (mid == null || mid <= 0) {
                           SmartDialog.showToast('请输入有效 mid');
                           return;
                         }
-                        final ok = service.addBlackMid(mid);
-                        SmartDialog.showToast(ok ? '已添加' : '该 mid 已在名单中');
-                        if (ok) _midController.clear();
+                        final result = commentReportAddBlackAndScan(<int>[mid]);
+                        SmartDialog.showToast(result.message);
+                        _midController.clear();
+                        _blackListController.text =
+                            _service.blackMids.join('\n');
                       },
                       child: const Text('添加'),
                     ),
                   ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: TextField(
+                  controller: _blackListController,
+                  maxLines: 3,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: '批量编辑名单（UID 每行一个）',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () {
+                      final parsed = _blackListController.text
+                          .split(RegExp(r'[\s,，]+'))
+                          .map((e) => int.tryParse(e.trim()) ?? 0)
+                          .where((e) => e > 0)
+                          .toSet()
+                          .toList();
+                      service.setBlackMids(parsed);
+                      _blackListController.text = parsed.join('\n');
+                      final result = commentReportAddBlackAndScan(parsed);
+                      SmartDialog.showToast(
+                        '名单已保存（共 ${parsed.length} 人）；${result.message}',
+                      );
+                    },
+                    child: const Text('保存名单'),
+                  ),
                 ),
               ),
             ],

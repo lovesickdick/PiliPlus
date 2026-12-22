@@ -1,6 +1,8 @@
 // 评论批量举报·多选批量操作条
 // 仅在多选模式下显示；对已选评论执行：加入举报队列 / 批量屏蔽（本地屏蔽）/ 一键举报黑。
+// 每个按钮点击都有明确 toast 反馈；一键举报黑会扫描当前已加载评论中该用户全部评论并勾选入队。
 
+import 'package:PiliPlus/services/comment_report/comment_report_black_action.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -55,11 +57,17 @@ class CommentReportActionBar extends StatelessWidget {
                         TextButton(
                           onPressed: count == 0
                               ? null
-                              : selection.clearSelection,
+                              : () {
+                                  selection.clearSelection();
+                                  SmartDialog.showToast('已清空所选评论');
+                                },
                           child: const Text('清空'),
                         ),
                         TextButton(
-                          onPressed: () => selection.setMultiSelectMode(false),
+                          onPressed: () {
+                            selection.setMultiSelectMode(false);
+                            SmartDialog.showToast('已退出多选模式');
+                          },
                           child: const Text('退出多选'),
                         ),
                       ],
@@ -111,17 +119,15 @@ class CommentReportActionBar extends StatelessWidget {
                             onPressed: count == 0
                                 ? null
                                 : () {
-                                    service.addBlackMids(
-                                      items.map((e) => e.mid),
+                                    final mids = items
+                                        .map((e) => e.mid)
+                                        .where((e) => e > 0)
+                                        .toSet();
+                                    final result = commentReportAddBlackAndScan(
+                                      mids,
+                                      extraItems: items,
                                     );
-                                    final added = service.addItems(
-                                      items,
-                                      autoAdded: true,
-                                    );
-                                    selection.clearSelection();
-                                    SmartDialog.showToast(
-                                      '已加入一键举报黑，并入队 $added 条',
-                                    );
+                                    SmartDialog.showToast(result.message);
                                   },
                             child: const Text('一键举报黑'),
                           ),
