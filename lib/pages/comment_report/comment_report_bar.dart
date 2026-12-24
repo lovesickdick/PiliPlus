@@ -7,6 +7,7 @@
 import 'dart:math' as math;
 
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
+import 'package:PiliPlus/pages/comment_report/comment_report_reason_picker.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/comment_report_reason.dart';
@@ -22,9 +23,14 @@ class CommentReportBar extends StatefulWidget {
 
 class _CommentReportBarState extends State<CommentReportBar> {
   final TextEditingController _descController = TextEditingController();
+  final FocusNode _descFocus = FocusNode();
   final GlobalKey _barKey = GlobalKey();
   bool _collapsed = false;
   bool _syncScheduled = false;
+
+  /// 最近一次与 service 对齐的补充说明文本：
+  /// 用于区分“用户在本输入框输入”与“外部（设置页等）改动服务值”。
+  String _lastDesc = '';
 
   /// 状态条左上/左下定位（拖动后记录；null 表示默认左下角）
   double? _left;
@@ -35,33 +41,67 @@ class _CommentReportBarState extends State<CommentReportBar> {
   @override
   void initState() {
     super.initState();
-    _descController.text = _service.reasonDesc;
+    _lastDesc = _service.reasonDesc;
+    _descController.text = _lastDesc;
+    _descController.addListener(_onDescChanged);
+    _descFocus.addListener(_onDescFocusChanged);
     _service.addListener(_syncDesc);
   }
 
   @override
   void dispose() {
     _service.removeListener(_syncDesc);
+    _descFocus.removeListener(_onDescFocusChanged);
+    _descController.removeListener(_onDescChanged);
     _descController.dispose();
+    _descFocus.dispose();
     super.dispose();
   }
 
-  /// 设置页等外部改动补充说明时同步到输入框（延后到帧结束，避免 build 期间通知）
+  /// 失焦时补一次外部同步检查（聚焦期间外部改动被跳过的，在这里对齐）
+  void _onDescFocusChanged() {
+    if (!_descFocus.hasFocus) _syncDesc();
+  }
+
+  /// 输入框 → 服务：用户输入是唯一写入口，保证服务值始终与输入框一致
+  void _onDescChanged() {
+    final text = _descController.text;
+    if (text == _lastDesc) return;
+    _lastDesc = text;
+    _service.setReasonDesc(text);
+  }
+
+  /// 服务 → 输入框：仅当服务值由外部来源（设置页等）改动、且本输入框未聚焦时回写。
+  /// 不能用服务值无条件覆盖输入框——服务每秒倒计时/状态刷新都会通知，
+  /// 一旦用旧值或空值回写，就会把用户已填写的补充说明清空。
   void _syncDesc() {
+    final desc = _service.reasonDesc;
+    if (desc == _lastDesc) return;
+    // 正在本输入框输入时不接受外部回写（也不记 _lastDesc，失焦后下次通知再同步）
+    if (_descFocus.hasFocus) return;
+    _lastDesc = desc;
+    if (_descController.text == desc) return;
     if (_syncScheduled) return;
-    if (_descController.text == _service.reasonDesc) return;
     _syncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncScheduled = false;
-      if (!mounted) return;
-      final desc = _service.reasonDesc;
-      if (_descController.text != desc) {
-        _descController.text = desc;
-      }
+      if (!mounted || _descFocus.hasFocus) return;
+      final next = _service.reasonDesc;
+      if (_descController.text == next) return;
+      _descController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
     });
   }
 
   void _toggleRun() {
+    // 开启/停止前把输入框当前文本显式推给服务，避免任何时序导致补充说明丢失
+    final desc = _descController.text;
+    if (desc != _service.reasonDesc) {
+      _lastDesc = desc;
+      _service.setReasonDesc(desc);
+    }
     if (_service.isRunning) {
       _service.stop();
       SmartDialog.showToast('已停止批量举报');
@@ -129,14 +169,6 @@ class _CommentReportBarState extends State<CommentReportBar> {
         final reasonType = reasons.containsKey(service.reasonType)
             ? service.reasonType
             : null;
-        final reasonItems = reasons.entries
-            .map(
-              (e) => DropdownMenuItem<int>(
-                value: e.key,
-                child: Text(e.value, overflow: TextOverflow.ellipsis),
-              ),
-            )
-            .toList();
         final status = service.statusMessage.isEmpty
             ? _phaseLabel(service.phase)
             : service.statusMessage;
@@ -162,7 +194,6 @@ class _CommentReportBarState extends State<CommentReportBar> {
                     width,
                     reasons,
                     reasonType,
-                    reasonItems,
                     status,
                     freq,
                     last,
@@ -242,7 +273,6 @@ class _CommentReportBarState extends State<CommentReportBar> {
     double width,
     Map<int, String> reasons,
     int? reasonType,
-    List<DropdownMenuItem<int>> reasonItems,
     String status,
     String freq,
     CommentReportLastResult? last,
@@ -325,43 +355,35 @@ class _CommentReportBarState extends State<CommentReportBar> {
                   ),
                 ),
               const SizedBox(height: 4),
-              Row(
-                children: [
-                  DropdownButton<int>(
-                    value: reasonType,
-                    hint: const Text('举报理由'),
+              CommentReportReasonPicker(
+                key: const ValueKey('commentReportReasonPicker'),
+                reasonType: reasonType,
+                onChanged: (value) {
+                  service.setReasonType(value);
+                  SmartDialog.showToast(
+                    '已选择举报理由：${reasons[value] ?? value}',
+                  );
+                },
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                key: const ValueKey('commentReportDescField'),
+                height: 34,
+                child: TextField(
+                  controller: _descController,
+                  focusNode: _descFocus,
+                  decoration: InputDecoration(
+                    hintText: '补充说明（可选）',
                     isDense: true,
-                    items: reasonItems,
-                    onChanged: (value) {
-                      if (value == null) return;
-                      service.setReasonType(value);
-                      SmartDialog.showToast(
-                        '已选择举报理由：${reasons[value] ?? value}',
-                      );
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SizedBox(
-                      height: 34,
-                      child: TextField(
-                        controller: _descController,
-                        decoration: InputDecoration(
-                          hintText: '补充说明（可选）',
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onChanged: service.setReasonDesc,
-                      ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                ],
+                ),
               ),
             ],
           ),

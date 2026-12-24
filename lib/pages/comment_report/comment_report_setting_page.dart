@@ -5,6 +5,7 @@
 
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
+import 'package:PiliPlus/pages/comment_report/comment_report_reason_picker.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_black_action.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
 import 'package:PiliPlus/utils/comment_report_reason.dart';
@@ -23,12 +24,15 @@ class CommentReportSettingPage extends StatefulWidget {
 
 class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
   final TextEditingController _descController = TextEditingController();
+  final FocusNode _descFocus = FocusNode();
   final TextEditingController _importController = TextEditingController();
   final TextEditingController _exportController = TextEditingController();
   final TextEditingController _midController = TextEditingController();
   final TextEditingController _blackListController = TextEditingController();
   late CommentReportConfig _config;
   bool _wasDeleting = false;
+  String _lastDesc = '';
+  bool _descSyncScheduled = false;
 
   CommentReportService get _service => CommentReportService.instance;
 
@@ -36,7 +40,10 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
   void initState() {
     super.initState();
     _config = _service.config;
-    _descController.text = _service.reasonDesc;
+    _lastDesc = _service.reasonDesc;
+    _descController.text = _lastDesc;
+    _descController.addListener(_onDescChanged);
+    _descFocus.addListener(_onDescFocusChanged);
     _blackListController.text = _service.blackMids.join('\n');
     _wasDeleting = _service.isDeleting;
     _service.addListener(_onServiceChanged);
@@ -45,7 +52,10 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
   @override
   void dispose() {
     _service.removeListener(_onServiceChanged);
+    _descFocus.removeListener(_onDescFocusChanged);
+    _descController.removeListener(_onDescChanged);
     _descController.dispose();
+    _descFocus.dispose();
     _importController.dispose();
     _exportController.dispose();
     _midController.dispose();
@@ -53,8 +63,45 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
     super.dispose();
   }
 
+  /// 失焦时补一次外部同步检查（聚焦期间外部改动被跳过的，在这里对齐）
+  void _onDescFocusChanged() {
+    if (!_descFocus.hasFocus) _syncDesc();
+  }
+
+  /// 输入框 → 服务：用户输入是唯一写入口
+  void _onDescChanged() {
+    final text = _descController.text;
+    if (text == _lastDesc) return;
+    _lastDesc = text;
+    _service.setReasonDesc(text);
+  }
+
+  /// 服务 → 输入框：仅外部来源（状态条等）改动且本输入框未聚焦时才回写，
+  /// 绝不用服务值覆盖正在输入的内容。
+  void _syncDesc() {
+    final desc = _service.reasonDesc;
+    if (desc == _lastDesc) return;
+    // 正在本输入框输入时不接受外部回写（也不记 _lastDesc，失焦后下次通知再同步）
+    if (_descFocus.hasFocus) return;
+    _lastDesc = desc;
+    if (_descController.text == desc) return;
+    if (_descSyncScheduled) return;
+    _descSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _descSyncScheduled = false;
+      if (!mounted || _descFocus.hasFocus) return;
+      final next = _service.reasonDesc;
+      if (_descController.text == next) return;
+      _descController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+    });
+  }
+
   /// 批量删除结束时给出完成 toast（进行中→结束 的状态切换）
   void _onServiceChanged() {
+    _syncDesc();
     final deleting = _service.isDeleting;
     if (_wasDeleting && !deleting) {
       final msg = _service.deleteStatusMessage;
@@ -178,20 +225,9 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
               _section('举报理由（举报时取当前选中值）'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: reasonType,
-                  hint: const Text('选择举报理由'),
-                  items: reasons.entries
-                      .map(
-                        (e) => DropdownMenuItem<int>(
-                          value: e.key,
-                          child: Text(e.value),
-                        ),
-                      )
-                      .toList(),
+                child: CommentReportReasonPicker(
+                  reasonType: reasonType,
                   onChanged: (v) {
-                    if (v == null) return;
                     service.setReasonType(v);
                     SmartDialog.showToast(
                       '已选择举报理由：${reasons[v] ?? v}',
@@ -202,13 +238,14 @@ class _CommentReportSettingPageState extends State<CommentReportSettingPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: TextField(
+                  key: const ValueKey('commentReportSettingDescField'),
                   controller: _descController,
+                  focusNode: _descFocus,
                   decoration: const InputDecoration(
                     labelText: '补充说明',
-                    hintText: '选择“其他”等理由时建议填写',
+                    hintText: '选“其他”时必填（2-200 字）',
                     isDense: true,
                   ),
-                  onChanged: service.setReasonDesc,
                 ),
               ),
 

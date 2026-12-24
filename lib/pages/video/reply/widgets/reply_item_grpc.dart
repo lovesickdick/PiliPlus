@@ -55,6 +55,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/reply_utils.dart';
 import 'package:PiliPlus/utils/global_data.dart';
+import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -1466,6 +1467,18 @@ class ReplyItemGrpc extends StatelessWidget {
     final errorColor = colorScheme.error;
     final style = theme.textTheme.titleSmall!;
 
+    // 评论分享链接：视频用 BV 号 + #reply{rpid}，专栏用 cv 号 + #reply{rpid}；
+    // 楼中楼使用回复自身的 rpid，可精确定位到该条回复。
+    String? replyUrl;
+    final replyType = item.type.toInt();
+    final replyOid = item.oid.toInt();
+    if (replyType == 1) {
+      replyUrl =
+          'https://www.bilibili.com/video/${IdUtils.av2bv(replyOid)}/#reply${item.id}';
+    } else if (replyType == 12) {
+      replyUrl = 'https://www.bilibili.com/read/cv$replyOid#reply${item.id}';
+    }
+
     return _morePanelLayout(
       context: context,
       items: [
@@ -1750,6 +1763,16 @@ class ReplyItemGrpc extends StatelessWidget {
           leading: const Icon(Icons.copy_all_outlined, size: 19),
           title: Text('复制全部', style: style),
         ),
+        if (replyUrl != null)
+          ListTile(
+            onTap: () {
+              Get.back();
+              Utils.copyText(replyUrl!);
+            },
+            minLeadingWidth: 0,
+            leading: const Icon(Icons.link, size: 19),
+            title: Text('复制评论链接', style: style),
+          ),
         ListTile(
           onTap: () {
             Get.back();
