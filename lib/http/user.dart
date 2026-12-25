@@ -488,7 +488,7 @@ abstract final class UserHttp {
     }
   }
 
-  /// 每日任务进度：观看、分享来自奖励状态接口；投币数量优先取实时投币经验接口。
+  /// 每日任务进度：观看、分享、投币经验均来自官方奖励状态接口。
   static Future<LoadingState<DailyTaskData>> dailyTaskProgress() async {
     final rewardRes = await Request().get(Api.dailyExpReward);
     if (DailyTaskData.parseCode(rewardRes.data['code']) != 0) {
@@ -499,17 +499,9 @@ abstract final class UserHttp {
       return const Error('每日任务状态解析失败');
     }
 
-    num? coinExp;
-    final coinExpRes = await Request().get(Api.dailyCoinExp);
-    if (DailyTaskData.parseCode(coinExpRes.data['code']) == 0 &&
-        coinExpRes.data['number'] != null) {
-      coinExp = DailyTaskData.parseNum(coinExpRes.data['number']);
-    }
-
     return Success(
       DailyTaskData.fromRewardJson(
         Map<String, dynamic>.from(rewardData),
-        coinExp: coinExp,
       ),
     );
   }

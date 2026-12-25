@@ -42,11 +42,9 @@ class DailyTaskData {
   bool get isAllDone => isCoinDone && watched && shared;
 
   factory DailyTaskData.fromRewardJson(
-    Map<String, dynamic> rewardJson, {
-    num? coinExp,
-  }) {
-    final rewardExp = parseNum(rewardJson['coins']);
-    final exp = coinExp == null ? rewardExp : parseNum(coinExp);
+    Map<String, dynamic> rewardJson,
+  ) {
+    final exp = parseNum(rewardJson['coins']);
     final rawCoinCount = (exp / expPerCoin).floor();
     final coinCount = rawCoinCount > coinTarget
         ? coinTarget

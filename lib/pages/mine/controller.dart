@@ -165,11 +165,32 @@ class MineController extends GetxController with AccountMixin {
     }
   }
 
+  /// 每日任务全部完成后，当天不再请求任务接口，跨天自动重置刷新。
+  String _dailyTaskDoneKey() => 'dailyTaskDoneDate_${Accounts.main.mid}';
+
+  static String _todayDateKey() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month}-${now.day}';
+  }
+
   Future<void> queryDailyTaskProgress() async {
+    if (GStorage.setting.get(_dailyTaskDoneKey()) == _todayDateKey()) {
+      dailyTaskState.value = Success(
+        const DailyTaskData(
+          coinCount: DailyTaskData.coinTarget,
+          watched: true,
+          shared: true,
+        ),
+      );
+      return;
+    }
     dailyTaskState.value = LoadingState.loading();
     final res = await UserHttp.dailyTaskProgress();
     if (res case Success(:final response)) {
       dailyTaskState.value = Success(response);
+      if (response.isAllDone) {
+        GStorage.setting.put(_dailyTaskDoneKey(), _todayDateKey());
+      }
     } else if (res case Error(:final errMsg, :final code)) {
       dailyTaskState.value = Error(errMsg, code: code);
     }

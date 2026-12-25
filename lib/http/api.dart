@@ -900,10 +900,6 @@ abstract final class Api {
   /// 每日奖励状态：watch/share 为 bool，coins 为今日投币奖励经验（上限 50）。
   static const String dailyExpReward = '/x/member/web/exp/reward';
 
-  /// 实时投币经验：number 为今日投币奖励经验（上限 50）。
-  static const String dailyCoinExp =
-      'https://www.bilibili.com/plus/account/exp.php';
-
   static const String coinLog = '/x/member/web/coin/log';
 
   static const String dynTopicRcmd = '/x/topic/web/dynamic/rcmd';
