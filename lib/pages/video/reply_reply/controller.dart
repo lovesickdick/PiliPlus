@@ -201,7 +201,6 @@ class VideoReplyReplyController extends ReplyController
             replyType: replyType,
             replyItem: replyItem,
             items: savedReplies[key],
-            pics: ReplyPage.takePendingPics(),
             onSave: (reply) {
               if (reply.isEmpty) {
                 savedReplies.remove(key);
@@ -222,6 +221,42 @@ class VideoReplyReplyController extends ReplyController
       }
     }
     return replyInfo;
+  }
+
+  @override
+  void onReplyVideoRoot(ReplyInfo replyItem) {
+    final (bool inputDisable, String? hint) = replyHint;
+    if (inputDisable) return;
+    final oid = replyItem.oid.toInt();
+    final replyType = replyItem.type.toInt();
+    final key = oid;
+    Get.key.currentState!
+        .push(
+          PublishRoute<ReplyInfo>(
+            pageBuilder: (context, _, _) {
+              return ReplyPage(
+                hint: hint,
+                oid: oid,
+                root: 0,
+                parent: 0,
+                replyType: replyType,
+                items: savedReplies[key],
+                onSave: (reply) {
+                  if (reply.isEmpty) {
+                    savedReplies.remove(key);
+                  } else {
+                    savedReplies[key] = reply.toList();
+                  }
+                },
+              );
+            },
+          ),
+        )
+        .then((replyInfo) {
+          if (replyInfo is ReplyInfo) {
+            savedReplies.remove(key);
+          }
+        });
   }
 
   @override

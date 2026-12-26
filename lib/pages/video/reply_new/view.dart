@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart'
     show RichTextItem, RichTextType, RichTextEditingDeltaReplacement;
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
+import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -15,8 +16,7 @@ import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
 import 'package:PiliPlus/http/ai_polish.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/video.dart';
-import 'package:PiliPlus/models/dynamics/result.dart'
-    show FilePicModel, PicModel;
+import 'package:PiliPlus/models/dynamics/result.dart' show FilePicModel;
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/common/publish/common_rich_text_pub_page.dart';
 import 'package:PiliPlus/pages/dynamics_mention/controller.dart';
@@ -29,6 +29,7 @@ import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/latex_to_unicode.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
+import 'package:PiliPlus/utils/reply_pic_attachment.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -39,14 +40,6 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide TextField;
 
 class ReplyPage extends CommonRichTextPubPage {
-  static List<PicModel>? pendingPics;
-
-  static List<PicModel>? takePendingPics() {
-    final pics = pendingPics;
-    pendingPics = null;
-    return pics;
-  }
-
   const ReplyPage({
     super.key,
     super.items,
@@ -79,7 +72,39 @@ class ReplyPage extends CommonRichTextPubPage {
 
 class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   final RxBool _syncToDynamic = false.obs;
+  final RxBool _useStoredPic = false.obs;
   final heroTag = Get.arguments?['heroTag'];
+
+  @override
+  void initPubState() {
+    super.initPubState();
+    _useStoredPic.value = ReplyPicAttachment.current.value != null;
+    if (_useStoredPic.value) {
+      enablePublish.value = true;
+    }
+  }
+
+  void _toggleStoredPic([bool? value]) {
+    final next = value ?? !_useStoredPic.value;
+    if (next && ReplyPicAttachment.current.value == null) {
+      _useStoredPic.value = false;
+      return;
+    }
+    _useStoredPic.value = next;
+    if (next) {
+      enablePublish.value = true;
+    } else if (imageList.isEmpty && editController.rawText.trim().isEmpty) {
+      enablePublish.value = false;
+    }
+  }
+
+  @override
+  void onChanged(String value) {
+    super.onChanged(value);
+    if (_useStoredPic.value && ReplyPicAttachment.current.value != null) {
+      enablePublish.value = true;
+    }
+  }
 
   final RxBool _latexOn = false.obs;
 
@@ -156,15 +181,32 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
   Widget buildImagePreview() {
     return Obx(
       () {
-        if (imageList.isNotEmpty) {
+        final stored = ReplyPicAttachment.current.value;
+        final showStored = _useStoredPic.value && stored != null;
+        if (imageList.isNotEmpty || showStored) {
           return SizedBox(
             height: 85,
-            child: ListView.separated(
+            child: ListView(
               scrollDirection: .horizontal,
               padding: const .fromLTRB(15, 0, 15, 10),
-              itemCount: imageList.length,
-              itemBuilder: (_, index) => buildImage(index, 75),
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              children: [
+                if (showStored && stored != null) ...[
+                  ClipRRect(
+                    borderRadius: const .all(.circular(4)),
+                    child: NetworkImgLayer(
+                      src: stored.url,
+                      width: 75,
+                      height: 75,
+                      borderRadius: BorderRadius.zero,
+                    ),
+                  ),
+                  if (imageList.isNotEmpty) const SizedBox(width: 10),
+                ],
+                for (int i = 0; i < imageList.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  buildImage(i, 75),
+                ],
+              ],
             ),
           );
         } else {
@@ -173,6 +215,38 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
       },
     );
   }
+
+  Widget get _storedPicToggle => Obx(() {
+    if (ReplyPicAttachment.current.value == null) {
+      return const SizedBox.shrink();
+    }
+    final selected = _useStoredPic.value;
+    final color = selected
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ToolbarIconButton(
+          tooltip: '有图',
+          selected: selected,
+          icon: const Icon(Icons.photo_library_outlined, size: 22),
+          onPressed: _toggleStoredPic,
+        ),
+        Checkbox(
+          value: selected,
+          onChanged: (value) => _toggleStoredPic(value ?? false),
+          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggleStoredPic,
+          child: Text('有图', style: TextStyle(fontSize: 12, color: color)),
+        ),
+      ],
+    );
+  });
 
   List<Widget> buildInputView() {
     return [
@@ -223,6 +297,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
                           : () => SmartDialog.showToast('当前评论区不支持发送图片'),
                     ),
                   atBtn,
+                  _storedPicToggle,
                   latexBtn,
                   moreBtn,
                   Obx(
@@ -276,7 +351,12 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
             const SizedBox(width: 8),
             Obx(
               () => FilledButton.tonal(
-                onPressed: enablePublish.value ? onPublishThrottle : null,
+                onPressed:
+                    enablePublish.value ||
+                        (_useStoredPic.value &&
+                            ReplyPicAttachment.current.value != null)
+                    ? onPublishThrottle
+                    : null,
                 style: FilledButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   padding: const EdgeInsets.symmetric(
@@ -469,6 +549,16 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     // 过滤词：按空白分割，每个词在发送前删除一次（仅人工输入框生效）
     final finalMessage =
         CommentTextProcessor.removeFilterWords(stripped, Pref.replyFilterWords);
+    final stored = ReplyPicAttachment.current.value;
+    final List<Map<String, dynamic>>? effectivePictures;
+    if (_useStoredPic.value && stored != null) {
+      effectivePictures = [
+        ...?pictures?.cast<Map<String, dynamic>>(),
+        stored.toJson(),
+      ];
+    } else {
+      effectivePictures = pictures?.cast<Map<String, dynamic>>();
+    }
     final res = await VideoHttp.replyAdd(
       type: widget.replyType,
       oid: widget.oid,
@@ -476,7 +566,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
       parent: widget.parent,
       message: finalMessage,
       atNameToMid: atNameToMid,
-      pictures: pictures,
+      pictures: effectivePictures,
       syncToDynamic: _syncToDynamic.value,
     );
     if (res case Success(:final response)) {

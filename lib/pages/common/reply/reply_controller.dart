@@ -239,6 +239,15 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
     return (inputDisable, hint);
   }
 
+  /// 图片「一键添加到回复」：打开当前内容的根评论框，而非回复某条评论
+  void onReplyVideoRoot(ReplyInfo replyItem) {
+    onReply(
+      null,
+      oid: replyItem.oid.toInt(),
+      replyType: replyItem.type.toInt(),
+    );
+  }
+
   void onReply(
     ReplyInfo? replyItem, {
     int? oid,
@@ -273,7 +282,6 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
                 replyItem: replyItem,
                 mentionItem: mentionItem,
                 items: savedReplies[key],
-                pics: ReplyPage.takePendingPics(),
 
                 /// hd api deprecated
                 // canUploadPic: canUploadPic,

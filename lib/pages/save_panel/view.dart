@@ -1,4 +1,3 @@
-import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -532,15 +531,6 @@ class _SavePanelState extends State<SavePanel> {
                                       ],
                                     ),
                                   ),
-                                Align(
-                                  alignment: .centerLeft,
-                                  child: Image.asset(
-                                    Assets.logo2,
-                                    width: 100,
-                                    cacheWidth: 100.cacheSize(context),
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
                               ],
                             )
                           : const SizedBox(height: 12),

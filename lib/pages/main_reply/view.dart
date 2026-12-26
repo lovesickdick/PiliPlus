@@ -135,6 +135,7 @@ class _MainReplyPageState extends State<MainReplyPage>
                     replyLevel: 1,
                     replyReply: throttleReplyReply,
                     onReply: controller.onReply,
+                    onReplyVideo: controller.onReplyVideoRoot,
                     onDelete: (item, subIndex) =>
                         controller.onRemove(index, item, subIndex),
                     upMid: controller.upMid,

@@ -155,6 +155,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   late DataSource dataSource;
 
+  /// 网络流打开失败时的自定义重试接管回调
+  /// 返回 true 表示业务侧已接管（如切换音频档位重建播放源或放弃重试），不再执行默认 refreshPlayer()
+  bool Function(String event)? onNetworkErrorRetry;
+
   Timer? _timer;
 
   Box setting = GStorage.setting;
@@ -1146,11 +1150,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
               //   debugPrint("_buffered.value: ${_buffered.value}");
               // }
               if (isBuffering.value && buffered.value == 0) {
-                SmartDialog.showToast(
-                  '视频链接打开失败，重试中',
-                  displayTime: const Duration(milliseconds: 500),
-                );
-                refreshPlayer();
+                if (onNetworkErrorRetry?.call(event) != true) {
+                  SmartDialog.showToast(
+                    '视频链接打开失败，重试中',
+                    displayTime: const Duration(milliseconds: 500),
+                  );
+                  refreshPlayer();
+                }
               }
             }),
           );

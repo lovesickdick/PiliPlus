@@ -17,12 +17,19 @@ import 'package:PiliPlus/common/widgets/text_more/text_more.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
-import 'package:PiliPlus/models/dynamics/result.dart'
-    show FilePicModel, OpusPicModel;
+import 'package:PiliPlus/models/dynamics/result.dart' show OpusPicModel;
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
-    show ReplyInfo, ReplyControl, Content, Url, ReplyControl_VoteOption, Emote;
+    show
+        ReplyInfo,
+        ReplyControl,
+        Content,
+        Url,
+        ReplyControl_VoteOption,
+        Emote,
+        Picture;
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/http/loading_state.dart';
+import 'package:PiliPlus/http/msg.dart';
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/pages/article/view.dart';
@@ -31,7 +38,6 @@ import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
 import 'package:PiliPlus/pages/save_panel/view.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_threaded_indent_box.dart';
-import 'package:PiliPlus/pages/video/reply_new/view.dart' show ReplyPage;
 import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_black_action.dart';
@@ -59,6 +65,7 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/reply_pic_attachment.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -438,7 +445,7 @@ class ReplyItemGrpc extends StatelessWidget {
     this.getReplyChain,
     this.getTag,
     this.onViewImage,
-    this.onAddToReply,
+    this.onReplyVideo,
     this.onCheckReply,
     this.onToggleTop,
 
@@ -459,7 +466,7 @@ class ReplyItemGrpc extends StatelessWidget {
   final ValueGetter<Iterable<ReplyInfo>>? getReplyChain;
   final ValueGetter<String>? getTag;
   final VoidCallback? onViewImage;
-  final ValueChanged<SourceModel>? onAddToReply;
+  final ValueChanged<ReplyInfo>? onReplyVideo;
   final ValueChanged<ReplyInfo>? onCheckReply;
   final ValueChanged<ReplyInfo>? onToggleTop;
 
@@ -869,24 +876,77 @@ class ReplyItemGrpc extends StatelessWidget {
           )
           .toList(),
       onViewImage: onViewImage,
-      onAddToReply: (source) {
-        if (onReply == null) {
-          SmartDialog.showToast('当前页面不支持添加图片到回复');
+      onAddToReply: onReplyVideo == null
+          ? null
+          : (source) => _addPictureToReply(source, pictures),
+    );
+  }
+
+  Future<void> _addPictureToReply(
+    SourceModel source,
+    List<Picture> pictures,
+  ) async {
+    final onReplyVideo = this.onReplyVideo;
+    if (onReplyVideo == null) return;
+    OpusPicModel? pic;
+    if (source.sourceType == SourceType.fileImage) {
+      SmartDialog.showLoading(msg: '正在上传图片...');
+      try {
+        final res = await MsgHttp.uploadBfs(
+          path: source.url,
+          category: 'daily',
+          biz: 'new_dyn',
+        );
+        if (res case Success(:final response)) {
+          final url = response.imageUrl;
+          if (url != null && url.isNotEmpty) {
+            pic = OpusPicModel(
+              url: url,
+              width: response.imageWidth,
+              height: response.imageHeight,
+              size: response.imgSize,
+            );
+          }
+        } else if (res case Error(:final errMsg)) {
+          SmartDialog.dismiss();
+          SmartDialog.showToast(errMsg ?? '图片上传失败');
           return;
         }
-        final pic = switch (source.sourceType) {
-          SourceType.fileImage => FilePicModel(path: source.url),
-          _ => OpusPicModel(
-            url: source.url,
-            width: source.width,
-            height: source.height,
-          ),
-        };
-        ReplyPage.pendingPics = [pic];
-        Get.back();
-        onReply!(replyItem);
-      },
-    );
+      } catch (_) {
+        SmartDialog.dismiss();
+        SmartDialog.showToast('图片上传失败');
+        return;
+      }
+      SmartDialog.dismiss();
+      if (pic == null) {
+        SmartDialog.showToast('图片上传失败');
+        return;
+      }
+    } else {
+      Picture? origin;
+      for (final item in pictures) {
+        if (item.imgSrc == source.url) {
+          origin = item;
+          break;
+        }
+      }
+      final width = origin != null && origin.hasImgWidth()
+          ? origin.imgWidth
+          : 0;
+      final height = origin != null && origin.hasImgHeight()
+          ? origin.imgHeight
+          : 0;
+      pic = OpusPicModel(
+        url: source.url,
+        width: width > 0 ? width.round() : null,
+        height: height > 0 ? height.round() : null,
+        size: origin != null && origin.hasImgSize() ? origin.imgSize : null,
+      );
+    }
+    if (pic == null) return;
+    ReplyPicAttachment.set(pic);
+    SmartDialog.showToast('已添加到回复图片');
+    onReplyVideo(replyItem);
   }
 
   Widget _buildTranslateBtn(

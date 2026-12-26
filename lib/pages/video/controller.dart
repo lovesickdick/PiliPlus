@@ -725,6 +725,62 @@ class VideoDetailController extends GetxController
     return bestVideo ?? videoList.first;
   }
 
+  // 音频加载失败时按 rank 依次降级切换的状态
+  static const int _maxAudioRetry = 3;
+  final Set<int> _failedAudioIds = {};
+  int _audioRetryCount = 0;
+
+  /// 音频流打开失败时，按 rank 降级切换下一个未失败的音频档位并重建播放源
+  /// 返回 true 表示已接管（含达上限后放弃重试），false 表示交由播放器默认重试
+  bool _onAudioLoadError(String event) {
+    if (isFileSource) return false;
+    final audioUrl = this.audioUrl;
+    final audioList = data.dash?.audio;
+    final currAudioQa = currentAudioQa;
+    // 仅当失败事件指向当前音频流时才切档，视频流故障交回默认重试
+    final audioPath = audioUrl == null ? null : Uri.tryParse(audioUrl)?.path;
+    if (audioPath == null ||
+        audioPath.isEmpty ||
+        !event.contains(audioPath) ||
+        audioList == null ||
+        audioList.isEmpty ||
+        currAudioQa == null ||
+        plPlayerController.dataSource is! NetworkSource) {
+      return false;
+    }
+    // 按 rank 降序，仅考虑已知音质档（rank > 0）中未失败的候选
+    final sorted = [...audioList]
+      ..sort((a, b) => AudioQuality.fromCode(b.id).rank
+          .compareTo(AudioQuality.fromCode(a.id).rank));
+    final available = sorted.where(
+      (item) =>
+          AudioQuality.fromCode(item.id).rank > 0 &&
+          !_failedAudioIds.contains(item.id),
+    );
+    AudioItem? next;
+    if (_audioRetryCount < _maxAudioRetry) {
+      for (final item in available) {
+        if (AudioQuality.fromCode(item.id).rank < currAudioQa.rank) {
+          next = item;
+          break;
+        }
+      }
+      next ??= available.isNotEmpty ? available.first : null;
+    }
+    if (next == null) {
+      _failedAudioIds.clear();
+      _audioRetryCount = 0;
+      SmartDialog.showToast('音频加载失败，已尝试全部可用音质');
+      return true;
+    }
+    _failedAudioIds.add(currAudioQa.code);
+    _audioRetryCount++;
+    currentAudioQa = AudioQuality.fromCode(next.id);
+    SmartDialog.showToast('音频加载失败，已切换至${currentAudioQa!.desc}');
+    updatePlayer();
+    return true;
+  }
+
   /// 更新画质、音质
   void updatePlayer() {
     final currentVideoQa = this.currentVideoQa.value;
@@ -886,6 +942,7 @@ class VideoDetailController extends GetxController
 
   @pragma('vm:prefer-inline')
   Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
+    plPlayerController.onNetworkErrorRetry = null;
     if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
       querySponsorBlock(bvid: bvid, cid: cid.value);
     }
@@ -907,6 +964,8 @@ class VideoDetailController extends GetxController
 
     if (result case Success(:final response)) {
       data = response;
+      _failedAudioIds.clear();
+      _audioRetryCount = 0;
       if (data.dash != null) await _supplementVideoQualities();
 
       languages.value = data.language?.items;
@@ -953,6 +1012,7 @@ class VideoDetailController extends GetxController
           }
 
           audioUrl = '';
+          plPlayerController.onNetworkErrorRetry = null;
 
           // 实际为FLV/MP4格式，但已被淘汰，这里仅做兜底处理
           final videoQuality = VideoQuality.fromFormat(
@@ -1018,8 +1078,10 @@ class VideoDetailController extends GetxController
         );
         audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
         currentAudioQa = AudioQuality.fromCode(firstAudio.id);
+        plPlayerController.onNetworkErrorRetry = _onAudioLoadError;
       } else {
         audioUrl = '';
+        plPlayerController.onNetworkErrorRetry = null;
       }
       await initPlayerIfNeeded(autoFullScreenFlag);
     } else {
@@ -1313,6 +1375,7 @@ class VideoDetailController extends GetxController
       ..dispose();
     subtitles.clear();
     vttSubtitles.clear();
+    plPlayerController.onNetworkErrorRetry = null;
     super.onClose();
   }
 
@@ -1321,6 +1384,7 @@ class VideoDetailController extends GetxController
       cacheLocalProgress();
     }
 
+    plPlayerController.onNetworkErrorRetry = null;
     playedTime = null;
     defaultST = null;
     videoUrl = null;
