@@ -4,6 +4,8 @@
 // 作用域栈与 CommentReportSelection 对齐：进入新页面从空白多选态开始，退出后恢复上一层，
 // 避免全局单例互相覆盖或 dispose 误关其它页面的多选。
 
+import 'dart:async';
+
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
