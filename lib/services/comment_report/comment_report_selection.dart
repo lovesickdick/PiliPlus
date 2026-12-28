@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:PiliPlus/models/comment_report/comment_report_models.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
+import 'package:PiliPlus/services/comment_save/comment_save_selection.dart';
 import 'package:flutter/foundation.dart';
 
 class _CommentReportSelectionScope {
@@ -87,6 +88,9 @@ class CommentReportSelection extends ChangeNotifier {
     target.multiSelectMode = value;
     if (!value) {
       target.selected.clear();
+    } else {
+      // 与保存多选互斥：进入举报多选时退出保存多选，避免两套勾选 UI 叠加
+      CommentSaveSelection.instance.setMultiSelectMode(false);
     }
     // 多选模式即举报入口：进入多选自动开启举报（底部状态条随之显示），退出多选自动停止
     final service = CommentReportService.instance;

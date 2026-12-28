@@ -18,9 +18,11 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/reply/reply_footer_mixin.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/comment_report_action_bar.dart';
+import 'package:PiliPlus/pages/video/reply/widgets/comment_save_action_bar.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/controller.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
+import 'package:PiliPlus/services/comment_save/comment_save_selection.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/comment_report_utils.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
@@ -130,6 +132,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   void initState() {
     super.initState();
     CommentReportSelection.instance.enterScope(_reportSelectionScope);
+    CommentSaveSelection.instance.enterScope(_reportSelectionScope);
     controller = Get.put(
       VideoReplyReplyController(
         hasRoot: widget.firstFloor != null,
@@ -148,6 +151,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     Get.delete<VideoReplyReplyController>(tag: _tag);
     // 退出本页多选作用域，通知延后到微任务，避免卸载期间同步 notify 触发 setState
     CommentReportSelection.instance.leaveScope(_reportSelectionScope);
+    CommentSaveSelection.instance.leaveScope(_reportSelectionScope);
     super.dispose();
   }
 
@@ -198,6 +202,12 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
         bottom: 0,
         child: CommentReportActionBar(),
       ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        child: CommentSaveActionBar(upMid: widget.upMid ?? controller.upMid),
+      ),
       ],
     );
   }
@@ -236,9 +246,13 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           ),
           // 多选模式底部操作条会遮挡列表末尾，补一段底部留白让最后一条可滚出
           AnimatedBuilder(
-            animation: CommentReportSelection.instance,
+            animation: Listenable.merge([
+              CommentReportSelection.instance,
+              CommentSaveSelection.instance,
+            ]),
             builder: (context, _) =>
-                CommentReportSelection.instance.multiSelectMode
+                CommentReportSelection.instance.multiSelectMode ||
+                        CommentSaveSelection.instance.multiSelectMode
                 ? const SliverToBoxAdapter(child: SizedBox(height: 140))
                 : const SliverToBoxAdapter(child: SizedBox.shrink()),
           ),
@@ -348,6 +362,23 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                   ),
                   color: on ? colorScheme.primary : colorScheme.outline,
                   tooltip: on ? '退出多选' : '多选',
+                );
+              },
+            ),
+            AnimatedBuilder(
+              animation: CommentSaveSelection.instance,
+              builder: (context, _) {
+                final selection = CommentSaveSelection.instance;
+                final on = selection.multiSelectMode;
+                return IconButton(
+                  visualDensity: .compact,
+                  onPressed: selection.toggleMultiSelectMode,
+                  icon: Icon(
+                    on ? Icons.save : Icons.save_alt_outlined,
+                    size: 22,
+                  ),
+                  color: on ? colorScheme.primary : colorScheme.outline,
+                  tooltip: on ? '退出保存多选' : '多选保存',
                 );
               },
             ),
@@ -467,7 +498,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       dialogueCallback: isDialogue
           ? _onJumpToParent
           : (replyItem) => _showDialogue(context, replyItem),
-      getReplyChain: () => controller.getParentChain(index, firstFloor),
+      enableSaveMultiSelect: true,
       onCheckReply: controller.onCheckReply,
     );
   }

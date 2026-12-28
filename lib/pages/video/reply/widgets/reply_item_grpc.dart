@@ -43,6 +43,7 @@ import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_black_action.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_selection.dart';
 import 'package:PiliPlus/services/comment_report/comment_report_service.dart';
+import 'package:PiliPlus/services/comment_save/comment_save_selection.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/avatar_frame_utils.dart';
@@ -442,7 +443,7 @@ class ReplyItemGrpc extends StatelessWidget {
     this.onDelete,
     this.upMid,
     this.dialogueCallback,
-    this.getReplyChain,
+    this.enableSaveMultiSelect = false,
     this.getTag,
     this.onViewImage,
     this.onReplyVideo,
@@ -463,7 +464,7 @@ class ReplyItemGrpc extends StatelessWidget {
   final void Function(ReplyInfo replyItem, int? subIndex)? onDelete;
   final Int64? upMid;
   final ValueChanged<ReplyInfo>? dialogueCallback;
-  final ValueGetter<Iterable<ReplyInfo>>? getReplyChain;
+  final bool enableSaveMultiSelect;
   final ValueGetter<String>? getTag;
   final VoidCallback? onViewImage;
   final ValueChanged<ReplyInfo>? onReplyVideo;
@@ -496,6 +497,25 @@ class ReplyItemGrpc extends StatelessWidget {
     ),
   );
 
+  bool get _multiSelectMode =>
+      CommentReportSelection.instance.multiSelectMode ||
+      CommentSaveSelection.instance.multiSelectMode;
+
+  bool _isMultiSelected(ReplyInfo item) =>
+      CommentSaveSelection.instance.multiSelectMode
+          ? CommentSaveSelection.instance.isSelected(item)
+          : CommentReportSelection.instance
+              .isSelected(commentReportItemFromReply(item));
+
+  void _toggleMultiSelected(ReplyInfo item) {
+    if (CommentSaveSelection.instance.multiSelectMode) {
+      CommentSaveSelection.instance.toggleItem(item);
+    } else {
+      CommentReportSelection.instance
+          .toggleItem(commentReportItemFromReply(item));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // 一键举报黑：登记已加载评论（供即时扫描）；命中名单的评论在加载/动态加载（build）时自动加入举报队列
@@ -512,7 +532,10 @@ class ReplyItemGrpc extends StatelessWidget {
       }
     }
     return AnimatedBuilder(
-      animation: CommentReportSelection.instance,
+      animation: Listenable.merge([
+        CommentReportSelection.instance,
+        CommentSaveSelection.instance,
+      ]),
       builder: (context, _) => Obx(() {
         final colorScheme = ColorScheme.of(context);
         final passed = ReplyUtils.checkResults[replyItem.id.toInt()];
@@ -588,11 +611,7 @@ class ReplyItemGrpc extends StatelessWidget {
   }) {
     final replyControl = replyItem.replyControl;
     final noPad = replyLevel == 0 || depth >= 0;
-    final selection = CommentReportSelection.instance;
-    final multiSelect = selection.multiSelectMode;
-    final reportItem = multiSelect
-        ? commentReportItemFromReply(replyItem)
-        : null;
+    final multiSelect = _multiSelectMode;
     Widget content = _replyContentLayout(
       noPad: noPad,
       header: _buildHeader(context, colorScheme),
@@ -614,15 +633,15 @@ class ReplyItemGrpc extends StatelessWidget {
           ? _replyItemRow(context, colorScheme, replyItem.replies)
           : null,
     );
-    if (multiSelect && reportItem != null) {
+    if (multiSelect) {
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 4, top: 2),
             child: Checkbox(
-              value: selection.isSelected(reportItem),
-              onChanged: (_) => selection.toggleItem(reportItem),
+              value: _isMultiSelected(replyItem),
+              onChanged: (_) => _toggleMultiSelected(replyItem),
               visualDensity: VisualDensity.compact,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -636,7 +655,7 @@ class ReplyItemGrpc extends StatelessWidget {
       depth: depth,
       needDivider: needDivider,
       onTap: multiSelect
-          ? () => selection.toggleItem(reportItem!)
+          ? () => _toggleMultiSelected(replyItem)
           : (replyReply == null ? null : () => replyReply!(replyItem, null)),
       onLongPress: replyLevel == 0 ? null : () => _showMore(context),
       onTapLine: toggleCollapse,
@@ -1123,11 +1142,7 @@ class ReplyItemGrpc extends StatelessWidget {
       ),
     );
 
-    final selection = CommentReportSelection.instance;
-    final multiSelect = selection.multiSelectMode;
-    final reportItem = multiSelect
-        ? commentReportItemFromReply(childReply)
-        : null;
+    final multiSelect = _multiSelectMode;
     final Widget body = Padding(
       padding: padding,
       child: TextEllipsis.rich(
@@ -1183,19 +1198,19 @@ class ReplyItemGrpc extends StatelessWidget {
     return InkWell(
       borderRadius: borderRadius,
       onTap: multiSelect
-          ? () => selection.toggleItem(reportItem!)
+          ? () => _toggleMultiSelected(childReply)
           : () => replyReply?.call(replyItem, childReply.id.toInt()),
       onLongPress: showMore,
       onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
-      child: multiSelect && reportItem != null
+      child: multiSelect
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
                   padding: const EdgeInsets.only(left: 4, top: 2),
                   child: Checkbox(
-                    value: selection.isSelected(reportItem),
-                    onChanged: (_) => selection.toggleItem(reportItem),
+                    value: _isMultiSelected(childReply),
+                    onChanged: (_) => _toggleMultiSelected(childReply),
                     visualDensity: VisualDensity.compact,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -1851,15 +1866,15 @@ class ReplyItemGrpc extends StatelessWidget {
           leading: const Icon(Icons.save_alt, size: 19),
           title: Text('保存评论', style: style),
         ),
-        if (getReplyChain != null && item.id != item.root)
+        if (enableSaveMultiSelect)
           ListTile(
             onTap: () {
               Get.back();
-              SavePanel.toSavePanel(upMid: upMid, item: getReplyChain!());
+              CommentSaveSelection.instance.setMultiSelectMode(true);
             },
             minLeadingWidth: 0,
             leading: const Icon(Icons.save_alt, size: 19),
-            title: Text('保存评论链', style: style),
+            title: Text('多选保存评论', style: style),
           ),
         if (kDebugMode || item.mid == ownerMid)
           ListTile(
